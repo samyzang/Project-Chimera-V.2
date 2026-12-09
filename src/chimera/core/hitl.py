@@ -42,6 +42,11 @@ class ApprovalRequest(BaseModel):
         default=False, description="True when the review gate flagged it below threshold."
     )
     reason: str = ""
+    purpose: Literal["review", "clarification"] = Field(
+        default="review",
+        description="clarification: ``draft`` is the agent's question; answer it with "
+        "``POST /approvals/{id}/answer``, which re-runs the task with the answer.",
+    )
 
 
 class ApprovalDecision(BaseModel):

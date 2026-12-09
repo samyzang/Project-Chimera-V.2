@@ -13,7 +13,13 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from chimera.core.enums import AIUsePolicy, ApprovalStatus, TaskStatus, WorkloadStatus
-from chimera.db.models import Approval, SwarmConfig, TaskQueue, WorkloadProfile
+from chimera.db.models import (
+    Approval,
+    LessonCandidate,
+    SwarmConfig,
+    TaskQueue,
+    WorkloadProfile,
+)
 from chimera.swarm_architect.checkpoint import open_checkpointer, psycopg_conninfo
 from chimera.swarm_architect.dry_run import dry_run
 from chimera.swarm_architect.meta_agent import MetaAgent
@@ -179,9 +185,13 @@ async def test_start_edit_resume_delivers_once(env: Env) -> None:
         "slack:C1:t1",
         task_id,
     )
-    assert env.memory.corrections == [
-        {"task_id": task_id, "draft": "draft output", "corrected": "Shipping Friday.", "note": None}
-    ]
+    # One edit is only a candidate: nothing reaches memory until corroborated.
+    assert env.memory.retained == []
+    async with env.sessions() as s:
+        (candidate,) = (await s.scalars(select(LessonCandidate))).all()
+        assert (candidate.task_id, candidate.origin_task_id) == (task_id, task_id)
+        assert (candidate.removed, candidate.added) == ("draft output", "shipping friday .")
+        assert candidate.promoted_at is None
     async with env.sessions() as s:
         approval = await s.get(Approval, approval_id)
         assert approval is not None and approval.status is ApprovalStatus.EDITED
@@ -202,7 +212,7 @@ async def test_correction_policy_error_does_not_break_the_run(env: Env) -> None:
     await env.decide(approval_id, {"action": "edit", "edited_output": "Better."})
     result = await env.runtime.resume(approval_id)
     assert result.status is TaskStatus.APPROVED
-    assert env.memory.corrections == []
+    assert env.memory.retained == []
 
 
 async def test_reject_and_needs_human(env: Env) -> None:

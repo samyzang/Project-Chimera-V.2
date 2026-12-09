@@ -101,6 +101,10 @@ class ApprovalItem(BaseModel):
     reason: str | None
     created_at: datetime
     expires_at: datetime | None
+    purpose: Literal["review", "clarification"] = Field(
+        default="review",
+        description="clarification: ``draft`` is the swarm's question; answer it with /answer.",
+    )
 
 
 class ApprovalList(BaseModel):
@@ -115,6 +119,29 @@ class DecisionResponse(BaseModel):
     decided_at: datetime
     material_edit: bool | None
     resume_queued: bool
+
+
+class AnswerRequest(BaseModel):
+    """The human's answer to a swarm's clarification question."""
+
+    answer: str = Field(min_length=1, max_length=8000)
+    answered_by: str = Field(
+        default="owner",
+        min_length=1,
+        max_length=120,
+        description="Who answered, for the audit trail (the bearer token authenticates the call).",
+    )
+    minutes_spent: float = Field(default=0.0, ge=0)
+
+
+class AnswerResponse(BaseModel):
+    approval_id: uuid.UUID
+    task_id: uuid.UUID
+    status: ApprovalStatus
+    task_status: TaskStatus
+    rerun_task_id: uuid.UUID
+    answered_at: datetime
+    rerun_queued: bool
 
 
 # --- time ledger --------------------------------------------------------------

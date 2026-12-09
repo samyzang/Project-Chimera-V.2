@@ -22,6 +22,7 @@ from typing import Any
 
 from langgraph.types import Checkpointer, Command
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -31,6 +32,8 @@ from chimera.core.errors import DataPolicyError, ExternalToolError
 from chimera.core.hitl import ApprovalDecision
 from chimera.core.policy import EngagementPolicy
 from chimera.db.models import Approval, SwarmConfig, TaskQueue, WorkloadProfile
+from chimera.execution_env.lessons import origin_of, promote_lessons, record_candidates
+from chimera.execution_env.settings import ExecutionSettings, get_execution_settings
 from chimera.integrations.hindsight_memory import SwarmMemory
 from chimera.swarm_architect.blueprint import SwarmBlueprint
 from chimera.swarm_architect.checkpoint import open_checkpointer
@@ -97,6 +100,7 @@ class SwarmRuntime:
         memory: SwarmMemory | None = None,
         settings: Settings | None = None,
         swarm_settings: SwarmSettings | None = None,
+        execution_settings: ExecutionSettings | None = None,
     ) -> None:
         self._sessions = sessionmaker
         self._checkpointer = checkpointer
@@ -105,6 +109,7 @@ class SwarmRuntime:
         self._memory = memory
         self._settings = settings or get_settings()
         self._swarm = swarm_settings or get_swarm_settings()
+        self._execution = execution_settings or get_execution_settings()
 
     # ---------------------------------------------------------------- helpers
     def _graph(self, blueprint: SwarmBlueprint, policy: EngagementPolicy) -> SwarmGraph:
@@ -202,31 +207,61 @@ class SwarmRuntime:
                 task.material_edit = edited is not None and edited.strip() != draft.strip()
             material = bool(task.material_edit)
             review = blueprint.node(approval.node_id).purpose == "review"
+            # The human's own text, without a disclosure label the API may have added.
+            human_edit = (task.output_data or {}).get("human_edit")
+            corrected = human_edit if isinstance(human_edit, str) else edited
+            origin, task_type = origin_of(task.id, task.input_data), task.task_type
             thread_id, interrupt_id, task_id = approval.thread_id, approval.interrupt_id, task.id
             task.status = TaskStatus.RUNNING
             await session.commit()
 
-        if material and review and edited is not None:
-            await self._record_correction(policy, task_id, draft, edited, decision.note)
+        if material and review and corrected is not None:
+            await self._record_correction(
+                policy,
+                task_id=task_id,
+                origin_task_id=origin,
+                task_type=task_type,
+                draft=draft,
+                corrected=corrected,
+                note=decision.note,
+            )
         command: Command[Any] = Command(resume={interrupt_id: decision.model_dump(mode="json")})
         return await self._advance(task_id, thread_id, blueprint, policy, command, {})
 
     async def _record_correction(
         self,
         policy: EngagementPolicy,
+        *,
         task_id: uuid.UUID,
+        origin_task_id: uuid.UUID,
+        task_type: str | None,
         draft: str,
         corrected: str,
         note: str | None,
     ) -> None:
-        if self._memory is None:
-            return
+        """Record the correction as lesson candidates; retain only corroborated lessons.
+
+        A single edit never reaches memory (see ``chimera.execution_env.lessons``).
+        Failures here never stop the run.
+        """
         try:
-            await self._memory.record_correction(
-                policy, task_id=task_id, draft=draft, corrected=corrected, note=note
-            )
-        except (DataPolicyError, ExternalToolError) as exc:
-            logger.warning("swarm: correction for task %s not retained: %s", task_id, exc)
+            async with self._sessions() as session:
+                keys = await record_candidates(
+                    session,
+                    workload_id=policy.workload_id,
+                    task_id=task_id,
+                    origin_task_id=origin_task_id,
+                    task_type=task_type,
+                    draft=draft,
+                    corrected=corrected,
+                    note=note,
+                    settings=self._execution,
+                )
+                await session.commit()
+                if keys and self._memory is not None:
+                    await promote_lessons(session, self._memory, policy, keys, self._execution)
+        except (DataPolicyError, ExternalToolError, SQLAlchemyError) as exc:
+            logger.warning("swarm: correction for task %s not recorded: %s", task_id, exc)
 
     # ---------------------------------------------------------------- advance
     async def _advance(
