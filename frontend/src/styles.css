@@ -1,0 +1,37 @@
+/* Small additions on top of Tabler. Keep this file short. */
+
+.draft-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--tblr-font-monospace);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.queue-item {
+  cursor: pointer;
+}
+
+.queue-item.active {
+  background: var(--tblr-active-bg, var(--tblr-gray-100));
+  box-shadow: inset 3px 0 0 var(--tblr-primary);
+}
+
+.queue-item.flagged:not(.active) {
+  box-shadow: inset 3px 0 0 var(--tblr-danger);
+}
+
+.mono {
+  font-family: var(--tblr-font-monospace);
+  font-size: 0.8125rem;
+}
+
+.text-pre {
+  white-space: pre-wrap;
+}
+
+.min-w-0 {
+  min-width: 0;
+}

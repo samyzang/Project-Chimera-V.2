@@ -1,4 +1,16 @@
 # syntax=docker/dockerfile:1.7
+
+# --- Dashboard: build frontend/dist in a Node stage ---------------------------
+FROM node:22-slim AS ui
+WORKDIR /ui
+COPY frontend/package.json frontend/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+COPY frontend/index.html frontend/vite.config.ts frontend/tsconfig*.json ./
+COPY frontend/src ./src
+COPY frontend/tests ./tests
+RUN npm run build
+
+# --- API ------------------------------------------------------------------------
 FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -17,6 +29,9 @@ COPY prompts ./prompts
 COPY migrations ./migrations
 COPY alembic.ini ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
+# The dashboard, served by the API at /ui.
+COPY --from=ui /ui/dist ./frontend/dist
+ENV CHIMERA_UI_DIST_DIR=/app/frontend/dist
 
 RUN useradd --create-home --uid 10001 chimera && mkdir -p /app/workspaces && chown chimera /app/workspaces
 USER chimera
