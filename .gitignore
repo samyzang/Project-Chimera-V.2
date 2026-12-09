@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets and personal data: never commit
+.env
+.env.*
+!.env.example
+vault/*
+!vault/README.md
+!vault/professional_history.example.json
+
+# Runtime
+workspaces/
+*.log
+.DS_Store

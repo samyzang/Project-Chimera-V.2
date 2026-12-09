@@ -1,0 +1,23 @@
+{
+  "identity": {
+    "full_name": "Your Name",
+    "email": "you@example.com",
+    "phone": "+1 555 0100",
+    "location": "City, Country",
+    "work_authorization": ["US"]
+  },
+  "experience": [
+    {
+      "company": "Example Corp",
+      "title": "QA Automation Engineer",
+      "start": "2022-01",
+      "end": null,
+      "achievements": ["Built a Playwright regression suite covering 400 flows."],
+      "verified": true
+    }
+  ],
+  "education": [{"institution": "Example University", "degree": "BSc Computer Science", "year": 2019}],
+  "skills": ["Python", "Playwright", "SQL"],
+  "certifications": [],
+  "languages": [{"language": "English", "level": "native"}]
+}

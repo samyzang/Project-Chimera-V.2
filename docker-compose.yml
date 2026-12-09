@@ -1,0 +1,66 @@
+name: chimera
+
+x-app: &app
+  build: .
+  env_file: .env
+  environment:
+    CHIMERA_DATABASE_URL: postgresql+asyncpg://chimera:${POSTGRES_PASSWORD:-chimera}@postgres:5432/chimera
+    CHIMERA_REDIS_URL: redis://redis:6379/0
+    CHIMERA_HINDSIGHT_BASE_URL: http://hindsight:8888
+    CHIMERA_API_HOST: 0.0.0.0
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: chimera
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chimera}
+      POSTGRES_DB: chimera
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chimera"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  hindsight:
+    image: images.hindsight.ai/hindsight:latest
+    environment:
+      HINDSIGHT_API_LLM_PROVIDER: ${HINDSIGHT_API_LLM_PROVIDER:-anthropic}
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_API_LLM_API_KEY:-}
+    volumes: [hindsight:/home/hindsight/.pg0]
+    ports: ["127.0.0.1:8888:8888", "127.0.0.1:9999:9999"]
+
+  migrate:
+    <<: *app
+    command: ["chimera", "migrate"]
+    restart: "no"
+
+  api:
+    <<: *app
+    command: ["chimera", "serve"]
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *app
+    command: ["chimera", "worker"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      hindsight: { condition: service_started }
+
+volumes:
+  pgdata:
+  hindsight:

@@ -1,0 +1,52 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from chimera import __version__
+from chimera.api.routes import router
+from chimera.core.db import get_engine
+from chimera.core.errors import ComplianceViolationError, DataPolicyError
+from chimera.core.logging import configure_logging
+
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    configure_logging()
+    yield
+    await get_engine().dispose()
+
+
+def create_app() -> FastAPI:
+    """Build the API with routes and domain-error handlers."""
+    app = FastAPI(
+        title="Project Chimera - HITL Command Center",
+        version=__version__,
+        lifespan=_lifespan,
+    )
+    app.include_router(router)
+
+    @app.get("/health", tags=["ops"])
+    async def health() -> dict[str, str]:
+        return {"status": "ok", "version": __version__}
+
+    @app.exception_handler(ComplianceViolationError)
+    async def _compliance(_: Request, exc: ComplianceViolationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "compliance_violation", "reasons": exc.reasons},
+        )
+
+    @app.exception_handler(DataPolicyError)
+    async def _data_policy(_: Request, exc: DataPolicyError) -> JSONResponse:
+        return JSONResponse(status_code=403, content={"error": "data_policy", "detail": str(exc)})
+
+    return app
+
+
+app = create_app()
