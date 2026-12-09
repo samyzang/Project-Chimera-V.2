@@ -262,7 +262,16 @@ def process_tool_registry() -> ToolRegistry:
     return _PROCESS_TOOLS
 
 
-def register_tool_runner(tool_id: str, runner: ToolRunner) -> None:
-    """Attach the code that executes ``tool_id`` (called by the execution module at startup)."""
+def register_tool_runner(
+    tool_id: str, runner: ToolRunner, *, needs_secrets: bool | None = None
+) -> None:
+    """Attach the code that executes ``tool_id`` (called by the execution module at startup).
+
+    ``needs_secrets=False`` is for runners that resolve per-engagement credentials
+    themselves instead of the tool's shared ``secret_refs``.
+    """
     global _PROCESS_TOOLS
-    _PROCESS_TOOLS = process_tool_registry().with_runner(tool_id, runner)
+    registry = process_tool_registry().with_runner(tool_id, runner)
+    if needs_secrets is not None:
+        registry.register(replace(registry.get(tool_id), needs_secrets=needs_secrets))
+    _PROCESS_TOOLS = registry

@@ -2,8 +2,8 @@
 
 ``start(task_id)`` runs a ``TaskQueue`` row on its workload's active
 ``SwarmConfig`` until the first ``human_approval`` interrupt, stores an
-``Approval`` row for it and marks the task ``AWAITING_APPROVAL`` (or
-``NEEDS_HUMAN`` when the gate flagged it). ``resume(approval_id)`` reads the
+``Approval`` row for it and marks the task ``NEEDS_HUMAN`` until the review
+gate routes it (``AWAITING_APPROVAL`` means "ready for review"). ``resume(approval_id)`` reads the
 decision the API stored on that row and resumes the same thread with
 ``Command(resume={interrupt_id: decision})``. When the graph reaches ``END``
 the task gets its outcome. A thread always resumes on the ``SwarmConfig`` it
@@ -64,6 +64,10 @@ _DECISION_STATUS = {
     "reject": ApprovalStatus.REJECTED,
 }
 _OPEN = (TaskStatus.AWAITING_APPROVAL, TaskStatus.NEEDS_HUMAN)
+# The review API records the human's decision on the task (APPROVED/REJECTED)
+# before queueing the resume, so those states may still be resumed. The
+# interrupt-id check below stops a second resume of the same approval.
+_RESUMABLE = (*_OPEN, TaskStatus.APPROVED, TaskStatus.REJECTED)
 
 
 @dataclass
@@ -109,7 +113,10 @@ class SwarmRuntime:
             policy=policy,
             models=self._models,
             tools=self._tools,
-            hitl_threshold=self._settings.hitl_confidence_threshold,
+            # Confidence routing is the calibrated review gate's job (execution_env),
+            # applied after each interrupt; the graph flags only hard reasons
+            # (clarification requests, failed verification, missing confidence).
+            hitl_threshold=0.0,
         )
         return compile_blueprint(ctx, checkpointer=self._checkpointer)
 
@@ -171,7 +178,7 @@ class SwarmRuntime:
             decision = ApprovalDecision.model_validate(approval.decision)
             task = await session.get(TaskQueue, approval.task_id, with_for_update=True)
             assert task is not None
-            if task.status not in _OPEN:
+            if task.status not in _RESUMABLE:
                 return RunResult(task.id, task.status, detail="task is not awaiting approval")
             config = await session.get(SwarmConfig, config_id_from_thread(approval.thread_id))
             workload = await session.get(WorkloadProfile, task.workload_id)
@@ -188,11 +195,14 @@ class SwarmRuntime:
             approval.decided_at = approval.decided_at or datetime.now(UTC)
             draft = str(approval.payload.get("draft", ""))
             edited = decision.final_output
-            material = edited is not None and edited.strip() != draft.strip()
+            # The review API has already recorded review minutes and whether the edit
+            # was material (a disclosure label alone is not). Fall back only when a
+            # decision arrived some other way.
+            if task.material_edit is None and decision.action != "reject":
+                task.material_edit = edited is not None and edited.strip() != draft.strip()
+            material = bool(task.material_edit)
             review = blueprint.node(approval.node_id).purpose == "review"
             thread_id, interrupt_id, task_id = approval.thread_id, approval.interrupt_id, task.id
-            task.human_minutes_spent += decision.minutes_spent
-            task.material_edit = material
             task.status = TaskStatus.RUNNING
             await session.commit()
 
@@ -251,10 +261,10 @@ class SwarmRuntime:
             }
             if snapshot.interrupts:
                 approvals = await self._store_interrupts(session, task, thread_id, snapshot)
-                needs_human = any(i.value.get("needs_human") for i in snapshot.interrupts)
-                task.status = (
-                    TaskStatus.NEEDS_HUMAN if needs_human else TaskStatus.AWAITING_APPROVAL
-                )
+                # Fail safe: every draft starts flagged for full review. The calibrated
+                # review gate (chimera.execution.route_draft, queued by the swarm jobs)
+                # may then mark it ready for review; it never skips the approval.
+                task.status = TaskStatus.NEEDS_HUMAN
                 await session.commit()
                 return RunResult(task.id, task.status, [a.id for a in approvals])
             self._finish(task, state)

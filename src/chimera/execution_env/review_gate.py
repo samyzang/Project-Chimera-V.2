@@ -373,17 +373,30 @@ async def route_task(
         "threshold": decision.threshold,
         "n_labels": decision.n_labels,
     }
-    task.status = decision.status
-    pending = await session.scalars(
-        select(Approval).where(
-            Approval.task_id == task.id, Approval.status == ApprovalStatus.PENDING
+    pending = list(
+        await session.scalars(
+            select(Approval).where(
+                Approval.task_id == task.id, Approval.status == ApprovalStatus.PENDING
+            )
         )
     )
+    hard_flag = False
     for approval in pending:
+        # Reasons the swarm itself raised (a clarification request, a failed
+        # verifier, no confidence at all) are kept; the gate never clears them.
+        graph_needs_human = bool(
+            approval.payload.get("graph_needs_human", approval.payload.get("needs_human"))
+        )
+        graph_reason = str(approval.payload.get("graph_reason", approval.payload.get("reason", "")))
+        hard_flag = hard_flag or graph_needs_human
+        reasons = [r for r in (graph_reason if graph_needs_human else "", decision.reason) if r]
         approval.payload = {
             **approval.payload,
+            "graph_needs_human": graph_needs_human,
+            "graph_reason": graph_reason,
             "confidence": confidence,
-            "needs_human": decision.route is Route.NEEDS_HUMAN,
-            "reason": decision.reason,
+            "needs_human": graph_needs_human or decision.route is Route.NEEDS_HUMAN,
+            "reason": "; ".join(reasons),
         }
+    task.status = TaskStatus.NEEDS_HUMAN if hard_flag else decision.status
     return decision

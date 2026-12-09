@@ -28,9 +28,25 @@ from chimera.workers.celery_app import celery_app
 logger = logging.getLogger(__name__)
 
 RECOMPILE_TASK = "chimera.swarm.recompile"
+ROUTE_DRAFT_TASK = "chimera.execution.route_draft"
+_PAUSED = ("AWAITING_APPROVAL", "NEEDS_HUMAN")
+
+
+def _route_if_paused(result: dict[str, Any]) -> dict[str, Any]:
+    """Hand a paused run to the calibrated review gate (Module 4)."""
+    if result.get("status") in _PAUSED:
+        celery_app.send_task(ROUTE_DRAFT_TASK, args=[str(result["task_id"])])
+    return result
+
+
+def _install_runners() -> None:
+    from chimera.execution_env.delivery import install_delivery_runners
+
+    install_delivery_runners()
 
 
 async def start_swarm(task_id: uuid.UUID) -> dict[str, Any]:
+    _install_runners()
     settings = get_settings()
     memory = SwarmMemory(settings)
     try:
@@ -41,6 +57,7 @@ async def start_swarm(task_id: uuid.UUID) -> dict[str, Any]:
 
 
 async def resume_swarm(approval_id: uuid.UUID) -> dict[str, Any]:
+    _install_runners()
     settings = get_settings()
     memory = SwarmMemory(settings)
     try:
@@ -81,13 +98,13 @@ async def recompile_swarm(workload_id: uuid.UUID) -> dict[str, Any]:
 @celery_app.task(name=START_TASK)  # type: ignore[untyped-decorator]
 def start_swarm_job(task_id: str) -> dict[str, Any]:
     """Run a task on its workload's active swarm until the first human approval."""
-    return asyncio.run(start_swarm(uuid.UUID(task_id)))
+    return _route_if_paused(asyncio.run(start_swarm(uuid.UUID(task_id))))
 
 
 @celery_app.task(name=RESUME_TASK)  # type: ignore[untyped-decorator]
 def resume_swarm_job(approval_id: str) -> dict[str, Any]:
     """Resume a paused thread with the decision stored on the ``Approval`` row."""
-    return asyncio.run(resume_swarm(uuid.UUID(approval_id)))
+    return _route_if_paused(asyncio.run(resume_swarm(uuid.UUID(approval_id))))
 
 
 @celery_app.task(name=RECOMPILE_TASK)  # type: ignore[untyped-decorator]

@@ -95,11 +95,15 @@ class Env:
         self.llm, self.memory = llm, memory
 
     async def decide(self, approval_id: uuid.UUID, decision: dict[str, Any]) -> None:
-        """What the API does: store the decision on the Approval row."""
+        """Record the decision exactly as the review API does."""
+        from chimera.core.hitl import ApprovalDecision
+        from chimera.execution_env.approvals import record_decision
+        from chimera.execution_env.settings import ExecutionSettings
+
         async with self.sessions() as s:
-            approval = await s.get(Approval, approval_id)
-            assert approval is not None
-            approval.decision = decision
+            await record_decision(
+                s, approval_id, ApprovalDecision.model_validate(decision), ExecutionSettings()
+            )
             await s.commit()
 
     async def task(self, task_id: uuid.UUID) -> TaskQueue:
@@ -137,7 +141,7 @@ async def test_start_edit_resume_delivers_once(env: Env) -> None:
         task_id = await make_task(s, workload)
 
     result = await env.runtime.start(task_id)
-    assert result.status is TaskStatus.AWAITING_APPROVAL
+    assert result.status is TaskStatus.NEEDS_HUMAN
     (approval_id,) = result.approval_ids
     task = await env.task(task_id)
     assert task.thread_id == f"swarm:{config.id}:{task_id}"
@@ -256,7 +260,7 @@ async def test_free_form_blueprint_waits_for_approval(env: Env) -> None:
         await approve_blueprint(s, config.id)
         await s.commit()
     result = await env.runtime.start(task_id)
-    assert result.status is TaskStatus.AWAITING_APPROVAL
+    assert result.status is TaskStatus.NEEDS_HUMAN
 
 
 async def test_in_flight_threads_keep_their_version(env: Env) -> None:
@@ -279,7 +283,7 @@ async def test_in_flight_threads_keep_their_version(env: Env) -> None:
     assert (await env.task(first)).thread_id == f"swarm:{v1.id}:{first}"
 
     result = await env.runtime.start(second)
-    assert result.status is TaskStatus.AWAITING_APPROVAL
+    assert result.status is TaskStatus.NEEDS_HUMAN
     task = await env.task(second)
     assert task.thread_id == f"swarm:{v2.id}:{second}"
     assert task.output_data is not None and task.output_data["trace"][0] == "plan"
@@ -316,3 +320,48 @@ async def test_recompile_stores_new_active_version(
         assert config.template_id == "draft_critic"
         assert config.tools_config["dry_run"]["uncovered"] == []
         assert config.tools_config["mermaid"].startswith("flowchart TD")
+
+
+async def test_review_gate_keeps_hard_flags(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A swarm pause goes through the calibrated gate; a graph flag is never cleared."""
+    from chimera.execution_env.review_gate import route_task
+    from chimera.execution_env.settings import ExecutionSettings
+
+    env.llm.script["draft"] = {
+        "output": "",
+        "self_confidence": 0.99,
+        "needs_clarification": True,
+        "question": "Which release branch?",
+    }
+    async with env.sessions() as s:
+        workload = await make_workload(s)
+        await store(s, workload, "single_agent", deliver_tool="slack_post")
+        task_id = await make_task(s, workload)
+    result = await env.runtime.start(task_id)
+    assert result.status is TaskStatus.NEEDS_HUMAN
+    # Even a gate that marks everything ready cannot clear the graph's flag.
+    from chimera.execution_env import review_gate
+
+    def always_ready(*_: Any, **__: Any) -> review_gate.RouteDecision:
+        return review_gate.RouteDecision(
+            route=review_gate.Route.READY_FOR_REVIEW,
+            raw_score=1.0,
+            calibrated=1.0,
+            threshold=0.5,
+            error_bound=0.01,
+            n_labels=500,
+            reason="",
+        )
+
+    monkeypatch.setattr(review_gate, "decide", always_ready)
+    settings = ExecutionSettings()
+    async with env.sessions() as s:
+        task = await s.get(TaskQueue, task_id)
+        assert task is not None
+        await route_task(s, task, settings)
+        await s.commit()
+        assert task.status is TaskStatus.NEEDS_HUMAN
+        approval = await s.get(Approval, result.approval_ids[0])
+        assert approval is not None
+        assert approval.payload["needs_human"] is True
+        assert approval.payload["graph_needs_human"] is True

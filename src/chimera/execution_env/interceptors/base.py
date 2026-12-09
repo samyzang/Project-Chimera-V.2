@@ -65,6 +65,11 @@ class GmailSourceConfig(_SourceConfig):
     token_env: str = Field(
         pattern=_ENV_NAME, description="Env var holding authorized-user OAuth JSON."
     )
+    send_token_env: str | None = Field(
+        default=None,
+        pattern=_ENV_NAME,
+        description="Separate OAuth JSON with the gmail.send scope; without it, no email is sent.",
+    )
 
 
 class JiraSourceConfig(_SourceConfig):
@@ -86,6 +91,15 @@ def load_source_configs(path: Path) -> dict[uuid.UUID, list[SourceConfig]]:
     if not path.is_file():
         return {}
     return _CONFIG_ADAPTER.validate_python(json.loads(path.read_text(encoding="utf-8")))
+
+
+def reply_address(item: InboundItem) -> str:
+    """Where an approved reply goes, fixed at ingest and never taken from model output.
+
+    Slack: ``<channel>:<ts>`` (a thread reply). Email: the sender's address.
+    Jira: the issue key.
+    """
+    return item.sender if item.source == "email" else item.external_id
 
 
 def default_task_type(source: Source) -> str:
@@ -129,7 +143,11 @@ async def ingest(
             workload_id=workload_id,
             source=item.source,
             task_type=task_type or default_task_type(item.source),
-            input_data={**item.model_dump(mode="json"), "untrusted": True},
+            input_data={
+                **item.model_dump(mode="json"),
+                "reply_to": reply_address(item),
+                "untrusted": True,
+            },
         )
         session.add(task)
         created.append(task)
