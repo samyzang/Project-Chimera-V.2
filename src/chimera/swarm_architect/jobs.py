@@ -41,8 +41,10 @@ def _route_if_paused(result: dict[str, Any]) -> dict[str, Any]:
 
 def _install_runners() -> None:
     from chimera.execution_env.delivery import install_delivery_runners
+    from chimera.execution_env.tool_runners import install_tool_runners
 
     install_delivery_runners()
+    install_tool_runners()
 
 
 async def start_swarm(task_id: uuid.UUID) -> dict[str, Any]:

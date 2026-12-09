@@ -29,6 +29,15 @@ CONTAINER_DIR = "/workspace"
 _NANO = 1_000_000_000
 
 
+def workload_dir(root: Path, workload_id: uuid.UUID) -> Path:
+    """The workload's own directory under ``root``; never shared with another workload."""
+    base = root.resolve()
+    path = (base / str(workload_id)).resolve()
+    if path.parent != base:
+        raise DataPolicyError(f"workspace path escapes the workspace root: {path}")
+    return path
+
+
 class EgressHook(Protocol):
     """Applies a workload's egress allowlist (e.g. configures an egress proxy)."""
 
@@ -74,10 +83,7 @@ class WorkspaceManager:
 
     def host_dir_for(self, workload_id: uuid.UUID) -> Path:
         """The workload's own directory; never shared with another workload."""
-        path = (self._root / str(workload_id)).resolve()
-        if path.parent != self._root:
-            raise DataPolicyError(f"workspace path escapes the workspace root: {path}")
-        return path
+        return workload_dir(self._root, workload_id)
 
     def spec_for(self, policy: EngagementPolicy) -> WorkspaceSpec:
         """Build the container spec for this engagement's data class.

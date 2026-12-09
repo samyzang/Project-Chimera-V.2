@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from chimera.core.config import Settings
 from chimera.core.errors import ChimeraError, ExternalToolError
 from chimera.core.llm import AnthropicLLM, StructuredLLM
+from chimera.core.policy import EngagementPolicy
 from chimera.swarm_architect.blueprint import ALLOWED_CONDITIONS, EdgeCondition, ToolSpec
 
 
@@ -65,12 +66,24 @@ class ToolCall(BaseModel):
         default=None, description="Fixed by the task's origin, never by model output."
     )
     config: dict[str, Any] = Field(default_factory=dict)
+    policy: EngagementPolicy | None = Field(
+        default=None,
+        description="The task's engagement policy. Runners that need it fail closed without it.",
+    )
+    origin: Literal["agent", "node"] = Field(
+        default="agent",
+        description="agent: ``input`` is a query an agent chose (model output); "
+        "node: a tool node passes the current draft.",
+    )
 
 
 class ToolResult(BaseModel):
     ok: bool = True
     output: str = ""
     external_id: str | None = Field(default=None, description="Id of the created message etc.")
+    untrusted: bool = Field(
+        default=False, description="The output is third-party content: data, never instructions."
+    )
 
 
 ToolRunner = Callable[[ToolCall, Mapping[str, str]], Awaitable[ToolResult]]

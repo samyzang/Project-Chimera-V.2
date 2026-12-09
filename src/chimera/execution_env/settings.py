@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from chimera.core.config import PROJECT_ROOT
@@ -63,6 +63,43 @@ class ExecutionSettings(BaseSettings):
 
     # --- Approvals ---------------------------------------------------------
     approval_ttl_hours: float = Field(default=48.0, gt=0)
+    clarification_max_rounds: int = Field(
+        default=3,
+        ge=1,
+        le=10,
+        description="Most times one inbound item is re-run after a clarification answer.",
+    )
+
+    # --- Corroborated lessons ---------------------------------------------
+    lesson_min_corroborations: int = Field(
+        default=3,
+        ge=2,
+        description="Independent corrections (from distinct tasks) that must agree before a "
+        "lesson is retained in memory. Never 1: a single edit is never a lesson.",
+    )
+    lesson_max_chars: int = Field(
+        default=500,
+        ge=20,
+        le=5000,
+        description="Longer changes are task-specific rewrites, not reusable lessons.",
+    )
+
+    # --- Swarm tool runners (read-only) ------------------------------------
+    tool_runners_config: Path = Field(
+        default=PROJECT_ROOT / "config" / "tool_runners.json",
+        description="JSON map of workload id -> test command and Jira projects for the "
+        "read-only swarm tools.",
+    )
+    tool_read_max_bytes: int = Field(default=65_536, ge=1024, le=10_485_760)
+    tool_list_max_entries: int = Field(default=200, ge=1, le=5000)
+    tool_output_max_chars: int = Field(default=20_000, ge=1000, le=1_000_000)
+    test_timeout_s: float = Field(default=600.0, gt=0, le=3600)
+    web_search_url: str = "https://api.search.brave.com/res/v1/web/search"
+    web_search_api_key: SecretStr | None = None
+    web_search_key_header: str = Field(default="X-Subscription-Token", min_length=1)
+    web_search_max_results: int = Field(default=5, ge=1, le=20)
+    web_search_timeout_s: float = Field(default=15.0, gt=0, le=120)
+    jira_read_max_comments: int = Field(default=10, ge=0, le=100)
 
     # --- Presence and disclosure ------------------------------------------
     presence_idle_minutes: float = Field(default=10.0, gt=0)

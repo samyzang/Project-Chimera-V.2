@@ -1,0 +1,7 @@
+{
+  "00000000-0000-0000-0000-000000000001": {
+    "test_command": ["pytest", "-q", "-p", "no:cacheprovider"],
+    "test_timeout_s": 600,
+    "jira_projects": ["ACME"]
+  }
+}

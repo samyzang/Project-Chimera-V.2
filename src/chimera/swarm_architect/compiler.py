@@ -387,13 +387,18 @@ class _Compiler:
                 workload_id=_uuid(state.get("workload_id")),
                 input=request.query,
                 config=dict(tool.config),
+                policy=self.ctx.policy,
+                origin="agent",
             )
             try:
                 result = await tool.run(call)
             except ExternalToolError as exc:
                 results.append({"tool": tool.id, "error": str(exc)})
                 continue
-            results.append({"tool": tool.id, "ok": result.ok, "output": result.output})
+            entry: dict[str, Any] = {"tool": tool.id, "ok": result.ok, "output": result.output}
+            if result.untrusted:
+                entry["untrusted"] = True
+            results.append(entry)
         return results
 
     # ----------------------------------------------------------------- reader
@@ -443,6 +448,8 @@ class _Compiler:
                 input=state.get("final_output") or state.get("draft", ""),
                 recipient=_recipient(state) if tool.external_write else None,
                 config=dict(tool.config),
+                policy=self.ctx.policy,
+                origin="node",
             )
             result = await tool.run(call)
             if tool.external_write and not result.ok:
