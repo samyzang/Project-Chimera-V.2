@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { api } from '../api'
 import type { EmploymentType, Opportunity, OpportunityStatus, Workload } from '../api/types'
 import { EMPLOYMENT_TYPES, OPPORTUNITY_STATUSES } from '../api/types'
@@ -205,6 +205,12 @@ async function onConverted(w: Workload): Promise<void> {
                           :disabled="rowAction.busy.value"
                           @click="setStatus(o, 'DISCARDED')"
                         >Dismiss</button>
+                        <RouterLink
+                          v-if="o.status !== 'DISCARDED'"
+                          :to="`/entities/plan/${o.id}`"
+                          class="btn btn-sm btn-ghost-primary"
+                          title="Which entity this opportunity should use, and what it costs"
+                        >Entity plan</RouterLink>
                         <button
                           type="button"
                           class="btn btn-sm btn-ghost-secondary"

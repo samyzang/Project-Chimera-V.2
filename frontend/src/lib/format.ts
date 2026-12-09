@@ -2,11 +2,17 @@
 
 import type {
   AIUsePolicy,
+  ApplicationStatus,
   ApprovalStatus,
   ComplianceLevel,
   DataClass,
+  EntityActionStatus,
+  EntityStatus,
   OpportunityStatus,
+  PlanDecision,
   PresenceStatus,
+  TransferRuleStatus,
+  TransferStatus,
   WorkloadStatus,
 } from '../api/types'
 
@@ -60,6 +66,16 @@ export function humanize(value: string): string {
   return value.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())
 }
 
+const KIND_LABELS: Record<string, string> = {
+  FORM: 'Form a new entity',
+  FOREIGN_QUALIFY: 'Foreign qualification',
+}
+
+/** Label for an entity action or deadline kind, keeping acronyms such as EIN, SAM and DBA. */
+export function kindLabel(value: string): string {
+  return KIND_LABELS[value] ?? humanize(value).replace(/\b(ein|sam|dba|llc)\b/gi, (w) => w.toUpperCase())
+}
+
 export const approvalStatusBadge: Record<ApprovalStatus, string> = {
   PENDING: 'bg-yellow-lt',
   APPROVED: 'bg-green-lt',
@@ -110,6 +126,72 @@ export const complianceLevelBadge: Record<ComplianceLevel, string> = {
   alert: 'bg-yellow-lt',
   over_limit: 'bg-red-lt',
   unknown: 'bg-secondary-lt',
+}
+
+export const applicationStatusBadge: Record<ApplicationStatus, string> = {
+  DRAFTING: 'bg-secondary-lt',
+  AWAITING_REVIEW: 'bg-yellow-lt',
+  SUBMITTED: 'bg-green-lt',
+  WITHDRAWN: 'bg-secondary-lt',
+  REJECTED: 'bg-red-lt',
+  OFFER: 'bg-teal-lt',
+}
+
+export const entityStatusBadge: Record<EntityStatus, string> = {
+  PROPOSED: 'bg-blue-lt',
+  APPROVED: 'bg-purple-lt',
+  FILING: 'bg-purple-lt',
+  FORMED: 'bg-teal-lt',
+  ACTIVE: 'bg-green-lt',
+  DISSOLVING: 'bg-orange-lt',
+  DISSOLVED: 'bg-secondary-lt',
+  REJECTED: 'bg-secondary-lt',
+}
+
+export const actionStatusBadge: Record<EntityActionStatus, string> = {
+  PROPOSED: 'bg-yellow-lt',
+  APPROVED: 'bg-blue-lt',
+  REJECTED: 'bg-secondary-lt',
+  SUBMITTED: 'bg-purple-lt',
+  WAITING_ON_HUMAN_STEP: 'bg-orange-lt',
+  COMPLETED: 'bg-green-lt',
+  FAILED: 'bg-red-lt',
+  CANCELLED: 'bg-secondary-lt',
+}
+
+export const transferStatusBadge: Record<TransferStatus, string> = {
+  PROPOSED: 'bg-yellow-lt',
+  APPROVED: 'bg-blue-lt',
+  SENT: 'bg-purple-lt',
+  SETTLED: 'bg-green-lt',
+  FAILED: 'bg-red-lt',
+  REJECTED: 'bg-secondary-lt',
+  CANCELLED: 'bg-secondary-lt',
+}
+
+export const ruleStatusBadge: Record<TransferRuleStatus, string> = {
+  PROPOSED: 'bg-yellow-lt',
+  ACTIVE: 'bg-green-lt',
+  PAUSED: 'bg-secondary-lt',
+}
+
+export const planDecisionBadge: Record<PlanDecision, string> = {
+  NO_ENTITY_NEEDED: 'bg-secondary-lt',
+  REUSE: 'bg-green-lt',
+  DBA: 'bg-blue-lt',
+  FOREIGN_QUALIFY: 'bg-purple-lt',
+  NEW_ENTITY: 'bg-orange-lt',
+  BLOCKED: 'bg-red-lt',
+}
+
+/** Today's calendar date in UTC (YYYY-MM-DD), the day the API uses for deadlines. */
+export function utcToday(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10)
+}
+
+/** Whole days from `today` to a YYYY-MM-DD date; negative when it is past. */
+export function daysUntil(date: string, today: string = utcToday()): number {
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
 }
 
 /** Confidence bar colour: below 50% red, below 80% yellow, else green. */

@@ -2,7 +2,7 @@
 import { computed, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { tokens } from './api'
-import { pendingCount, refreshPendingCount } from './lib/pending'
+import { flagCount, pendingCount, refreshFlagCount, refreshPendingCount } from './lib/pending'
 import { theme, toggleTheme } from './lib/theme'
 
 const route = useRoute()
@@ -16,6 +16,8 @@ const nav = [
   { to: '/opportunities', label: 'Opportunities' },
   { to: '/workloads', label: 'Workloads' },
   { to: '/applications', label: 'Applications' },
+  { to: '/entities', label: 'Entities' },
+  { to: '/money', label: 'Money' },
   { to: '/swarm', label: 'Swarm' },
   { to: '/presence', label: 'Presence & ledger' },
 ]
@@ -23,7 +25,10 @@ const nav = [
 watch(
   () => route.fullPath,
   () => {
-    if (signedIn.value && tokens.get()) void refreshPendingCount()
+    if (signedIn.value && tokens.get()) {
+      void refreshPendingCount()
+      void refreshFlagCount()
+    }
   },
   { immediate: true },
 )
@@ -31,6 +36,7 @@ watch(
 function signOut(): void {
   tokens.clear()
   pendingCount.value = null
+  flagCount.value = null
   void router.push({ name: 'signin' })
 }
 </script>
@@ -52,6 +58,11 @@ function signOut(): void {
                 class="badge bg-red text-red-fg ms-2"
                 :title="`${pendingCount} pending`"
               >{{ pendingCount }}</span>
+              <span
+                v-if="item.to === '/money' && flagCount"
+                class="badge bg-red text-red-fg ms-2"
+                :title="`${flagCount} unexpected bank transactions`"
+              >{{ flagCount }}</span>
             </RouterLink>
           </li>
         </ul>
