@@ -4,7 +4,9 @@ A workflow platform for one person running several engagements at once: W-2 role
 B2B contracts and government contracts through their own LLC. Chimera finds work you
 are allowed to pursue, drafts applications from your verified history, builds a
 dedicated agent swarm for each engagement, and puts every deliverable in front of
-you before anything is sent.
+you before anything is sent. It also runs the business side: it decides which legal
+entity a new engagement should use, prepares the filings, banking and compliance
+calendar, and moves money between your own accounts under rules you approve.
 
 It is built around review, not volume. Nothing is submitted, sent or certified
 without a human decision, and the rules that keep multi-engagement work lawful
@@ -32,6 +34,12 @@ AI use) are enforced in code and in the database.
  [5] Command Center API ── approve / edit / reject → swarm resumes → approved text is
         │                   delivered with the engagement's own credentials
         └──► corrections → Hindsight memory (one bank per engagement) → better drafts
+                           (a correction becomes a lesson only once 3 tasks agree)
+
+ [6] Entities and treasury ── a shortlisted opportunity → entity plan (reuse, DBA,
+        foreign-qualify or form) → you approve → filing order → EIN → bank → SAM.gov
+        → compliance calendar; deposits → tax reserve under your rules; everything
+        else → a transfer you approve
 ```
 
 | Package | What it does |
@@ -42,7 +50,10 @@ AI use) are enforced in code and in the database.
 | `chimera.application` | Module 2: vault, grounded drafter with false-statement guard, regional formats, form filler, capability statement, SF-1449 validator |
 | `chimera.swarm_architect` | Module 3: templates, blueprint validation, Meta-Agent, registries, compiler, dry run, runtime, versions |
 | `chimera.execution_env` | Module 4: workspaces, interceptors, delivery, review gate, presence, metrics, approvals |
-| `chimera.api` | Module 5: FastAPI Command Center |
+| `chimera.api` | Module 5: FastAPI Command Center, and the dashboard at `/ui` |
+| `chimera.entities` | Module 6: affiliation register, entity planner, filings and human checklists, compliance calendar, good standing, combined SBA size |
+| `chimera.treasury` | Module 6: bank accounts, payees, transfer rules, transfers, Mercury client, reconciliation |
+| `frontend/` | Dashboard (Vue 3, Vite, Tabler), built into `frontend/dist` |
 | `chimera.integrations` | Hindsight memory (policy-checked retains) |
 | `chimera.workers` | Celery app and beat schedule |
 | `prompts/` | Every LLM prompt, as `string.Template` Markdown |
@@ -61,7 +72,11 @@ AI use) are enforced in code and in the database.
   certifications, clearance level, SAM registration (active, no exclusion, valid at
   the deadline) are all covered by *verified* entries in your LLC profile. Any
   facility-clearance requirement is a hard stop. Text with CUI markings is
-  quarantined for manual review and never sent to any model. CMMC Level 2
+  quarantined for manual review and never sent to any model. The description and every
+  attachment (PDF, DOCX, TXT) are scanned; anything that cannot be fetched or read
+  holds the solicitation for manual review. SBA size is checked against the official
+  table for the solicitation's NAICS code, using the combined, verified size of every
+  entity you control. CMMC Level 2
   third-party requirements are flagged for the contracting officer while Phase II is
   suspended.
 - **Every swarm path ends in your review.** Blueprints are rejected unless every path
@@ -94,6 +109,25 @@ AI use) are enforced in code and in the database.
 - **Compliance in one place.** SAM expiry, subcontracting share against the 50%
   limit (alert at 40%), 402(g) deferrals across employers, the EU 48-hour average
   week, engagements whose AI policy is still unknown, and missing disclosures.
+- **Entities are reused, not multiplied.** The planner reuses an entity in good
+  standing, then suggests a DBA or registering it in another state. It proposes a new
+  entity only for liability segregation, a client requirement, or having none yet.
+  Forming one to look small, win a set-aside or avoid an exclusion is refused. Every
+  entity you control counts together for SBA size, and a new entity inherits no
+  certification, set-aside, past performance or clearance. An overdue filing or an
+  unverified EIN blocks bids from that entity.
+- **Chimera prepares; you sign.** Filings go to the formation provider only after you
+  approve them. Signing, the EIN application, tax elections, bank identity checks,
+  SAM.gov administration and any size representation are yours. Chimera writes the
+  checklist and records when you confirm each step.
+- **Money moves on your rules, never split.** A transfer runs on its own only under a
+  rule you approved, between one entity's own verified accounts, for an amount taken
+  from a settled deposit and within both caps. Anything else (other entities, owner
+  draws, third parties, wires, over a cap) waits for your approval as one transfer for
+  the full amount. Payees come only from the bank's own app and wait out a cooling-off
+  period. Each transfer runs once.
+- **Lessons need corroboration.** A reviewer's edit becomes a lesson in memory only
+  once corrections from 3 separate tasks agree, so one bad edit cannot poison drafts.
 - **The API is locked by default.** Every call except `/health` needs the bearer token
   (`CHIMERA_API_TOKEN`). A server reachable beyond loopback, or running in production,
   refuses all calls until the token is set.
@@ -118,8 +152,9 @@ Fill in `CHIMERA_API_TOKEN`, `CHIMERA_ANTHROPIC_API_KEY` and `HINDSIGHT_API_LLM_
 docker compose up -d --build
 ```
 
-The API is at http://localhost:8000 (interactive docs at `/docs`), and the Hindsight
-UI is at http://localhost:9999.
+The API is at http://localhost:8000 (interactive docs at `/docs`), the dashboard at
+http://localhost:8000/ui/ (sign in with your `CHIMERA_API_TOKEN`), and the Hindsight
+UI at http://localhost:9999.
 
 ### Locally (for development)
 
@@ -149,6 +184,15 @@ uv run chimera worker
 uv run chimera beat
 ```
 
+The dashboard needs Node 22:
+
+```bash
+make ui-build
+```
+
+During dashboard development, run `make ui-dev` beside `chimera serve`; it serves
+http://localhost:5173/ui/ and proxies API calls to port 8000.
+
 For Claude credentials you can also skip the key and sign in once with
 `ant auth login`; the SDK picks that up automatically.
 
@@ -158,7 +202,8 @@ For Claude credentials you can also skip the key and sign in once with
 make check
 ```
 
-That runs ruff, mypy (strict) and pytest (about 430 tests). The database tests use
+That runs ruff, mypy (strict), pytest (about 690 tests) and the dashboard's type
+check and unit tests. The database tests use
 `CHIMERA_TEST_DATABASE_URL` (default `postgresql+asyncpg://chimera:chimera@localhost:5432/chimera_test`)
 and are skipped if it is unreachable.
 
@@ -166,9 +211,11 @@ and are skipped if it is unreachable.
 
 1. Copy `vault/professional_history.example.json` to `vault/professional_history.json`
    and fill in your history. Mark a fact `"verified": true` only if you can document it.
-2. If you bid on government work, `POST /llc-profiles` with your UEI, CAGE, SAM
-   expiry, NAICS codes, verified set-asides and credentials, then set
-   `CHIMERA_LLC_PROFILE_ID`.
+2. Register every entity you already own (`POST /entities`), record its verified EIN
+   and size figures, and mark the register reviewed. If you bid on government work,
+   `POST /llc-profiles` with your UEI, CAGE, SAM expiry, NAICS codes, verified
+   set-asides and credentials, link it to its entity (`POST /entities/{id}/llc-profile`)
+   and set `CHIMERA_LLC_PROFILE_ID`.
 3. Configure sources in `.env` (SAM.gov key, job boards, USAJOBS, Adzuna) and run
    `POST /sourcing/run`, or wait for the nightly run.
 4. Review `GET /opportunities`, shortlist, and `POST /applications/draft`. Submit on
@@ -177,8 +224,13 @@ and are skipped if it is unreachable.
    `PATCH /workloads/{id}/policy` with what the contract says about AI tools and data.
 6. Copy `config/interceptors.example.json` to `config/interceptors.json`, name the
    engagement's own credentials, and `POST /swarm/{id}/recompile`.
-7. Work from `GET /approvals`: approve, edit or reject each draft. Log hours with
-   `POST /time-entries` and disclosures with `POST /disclosures`.
+7. Work from `GET /approvals`: approve, edit or reject each draft, or answer the
+   swarm's question. Log hours with `POST /time-entries` and disclosures with
+   `POST /disclosures`.
+8. For banking, open each entity's account yourself (Mercury recommended), create a
+   token with an IP allowlist, put it in an environment variable, and register the
+   account with that variable's name (`POST /treasury/accounts`). Propose a
+   tax-reserve rule (`POST /treasury/rules`) and approve it.
 
 ## API
 
@@ -189,8 +241,11 @@ Interactive documentation is at `/docs` when the server runs.
 | Dashboard | `GET /dashboard/portfolio`, `GET /dashboard/metrics`, `GET /inbox/unified`, `GET /compliance` |
 | Engagements | `GET/POST /workloads`, `PATCH /workloads/{id}`, `PATCH /workloads/{id}/policy`, `GET/POST /llc-profiles`, `PUT /llc-profiles/{id}` |
 | Sourcing | `GET /opportunities`, `PATCH /opportunities/{id}`, `POST /sourcing/run` |
-| Applications | `POST /applications/draft`, `POST /applications/{id}/submitted` |
-| Review | `GET /approvals`, `POST /approvals/{id}/decision`, `POST /approve/{task_id}` |
+| Applications | `GET /applications`, `GET /applications/{id}`, `POST /applications/draft`, `POST /applications/{id}/submitted` |
+| Review | `GET /approvals`, `POST /approvals/{id}/decision`, `POST /approvals/{id}/answer`, `POST /approve/{task_id}` |
+| Entities | `GET/POST /entities`, `GET /entities/{id}`, `GET /entities/{id}/standing`, `POST /entities/{id}/size`, `POST /entities/{id}/ein`, `POST /entities/{id}/ein/verify`, `POST /entities/{id}/llc-profile`, `GET /entities/size/aggregate`, `POST /entities/register-review`, `GET/POST /entities/plan/{opportunity_id}` |
+| Entity actions | `GET /entities/actions`, `GET /entities/actions/{id}`, `POST /entities/actions/{id}/approve`, `POST /entities/actions/{id}/reject`, `POST /entities/actions/{id}/steps/{step_id}/confirm`, `GET /entities/deadlines`, `POST /entities/deadlines/{id}/done`, `GET/POST /entities/{id}/intercompany-agreements` |
+| Treasury | `GET/POST /treasury/accounts`, `POST /treasury/accounts/{id}/verify`, `GET /treasury/payees`, `POST /treasury/payees/{id}/link`, `GET/POST /treasury/rules`, `POST /treasury/rules/{id}/approve`, `POST /treasury/rules/{id}/pause`, `GET/POST /treasury/transfers`, `POST /treasury/transfers/{id}/approve`, `POST /treasury/transfers/{id}/reject`, `POST /treasury/owner-draws`, `GET /treasury/flags` |
 | Swarms | `GET /swarm/{workload_id}/versions`, `POST /swarm/versions/{id}/approve`, `POST /swarm/{workload_id}/recompile` |
 | Time and disclosure | `GET/POST /time-entries`, `GET /workloads/{id}/timesheet`, `GET/POST /disclosures` |
 | Presence | `POST /presence/activity`, `GET /presence` |
@@ -199,21 +254,24 @@ Interactive documentation is at `/docs` when the server runs.
 ## Background jobs
 
 `chimera worker` runs Celery tasks; `chimera beat` schedules them. Beat runs sourcing
-nightly, polls inboxes every 2 minutes and expires stale approvals every 15 minutes.
+nightly, polls inboxes every 2 minutes, expires stale approvals and polls bank
+accounts every 15 minutes, polls formation orders twice an hour, and sweeps entity
+deadlines and reconciles transfers daily. A shortlisted opportunity, or a new
+workload, queues an entity plan.
 
 ## Not built yet
 
-- A dashboard frontend; everything is available through the API today.
-- Runners for `workspace_read`, `test_runner`, `web_search` and `jira_read`. Templates
-  that use them fail at that step with a clear error until they are added.
-- Re-running a task with the answer to a clarification question.
-- Downloading SAM attachments, and checking LLC size against the SBA standard.
 - A CUI enclave (Tier B). CUI work is refused until one exists.
-- Weekly prompt optimisation from corrections, and a rule that one edit does not
-  become a lesson until others corroborate it.
+- Weekly prompt optimisation from corrections.
+- A FileForms formation client; CorpNet is implemented, and the manual provider
+  produces a complete filing packet for any other route. CorpNet documents no
+  name-check endpoint, so name availability is checked by hand.
+- Wires and instant payments through the bank API; send them in the bank's own app.
+- By design, never: the IRS EIN tool, SAM.gov registration and SBA certification are
+  done by you, because the law requires the responsible person to do them.
 
 ## Configuration
 
 All settings are environment variables prefixed `CHIMERA_`; `.env.example` lists them
-with explanations. The default model is `claude-opus-5-5` with `effort=high`, and
-server-side refusal fallbacks are on (`CHIMERA_LLM_REFUSAL_FALLBACKS`).
+with explanations. The model, effort level and server-side refusal fallbacks are set
+there too (`CHIMERA_LLM_*`).
