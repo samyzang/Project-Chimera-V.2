@@ -13,10 +13,12 @@ from sqlalchemy import case, func, select
 from chimera.api import (
     applications,
     approvals,
+    entities,
     ledger,
     opportunities,
     presence,
     swarm,
+    treasury,
     workloads,
 )
 from chimera.api.deps import ExecSettings, Session, send_task
@@ -48,6 +50,8 @@ router.include_router(opportunities.router)
 router.include_router(presence.router)
 router.include_router(swarm.router)
 router.include_router(workloads.router)
+router.include_router(entities.router)
+router.include_router(treasury.router)
 
 _HANDLED = (TaskStatus.APPROVED, TaskStatus.EXECUTED)
 _INBOX_SOURCES = ("slack", "email", "teams", "jira")

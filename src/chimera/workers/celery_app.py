@@ -19,6 +19,8 @@ celery_app = Celery(
         "chimera.application.jobs",
         "chimera.swarm_architect.jobs",
         "chimera.execution_env.jobs",
+        "chimera.entities.jobs",
+        "chimera.treasury.jobs",
     ],
 )
 celery_app.conf.update(
@@ -47,6 +49,23 @@ celery_app.conf.update(
         "poll-interceptors": {
             "task": "chimera.execution.poll_all_interceptors",
             "schedule": 120.0,
+        },
+        # Module 6: entities and treasury.
+        "poll-entity-orders": {
+            "task": "chimera.entities.poll_orders",
+            "schedule": crontab(minute="7,37"),
+        },
+        "sweep-entity-deadlines": {
+            "task": "chimera.entities.sweep_deadlines",
+            "schedule": crontab(hour=6, minute=23),
+        },
+        "poll-banks": {
+            "task": "chimera.treasury.poll_banks",
+            "schedule": crontab(minute="*/15"),
+        },
+        "reconcile-transfers": {
+            "task": "chimera.treasury.reconcile",
+            "schedule": crontab(hour=6, minute=47),
         },
     },
 )
