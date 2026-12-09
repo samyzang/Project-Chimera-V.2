@@ -2,31 +2,39 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import case, func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
+from chimera.api import approvals, ledger
+from chimera.api.deps import ExecSettings, Session, send_task
 from chimera.api.schemas import (
     ApprovalRequest,
     ApprovalResponse,
     InboxItem,
+    OutputMetrics,
     Portfolio,
     PortfolioItem,
     RecompileResponse,
     SwarmHealth,
     UnifiedInbox,
 )
-from chimera.core.db import get_session
 from chimera.core.enums import TaskStatus, WorkloadStatus
-from chimera.db.models import SwarmConfig, TaskQueue, WorkloadProfile
-from chimera.workers.tasks import execute_approved_task, recompile_swarm_job
+from chimera.core.hitl import ApprovalDecision
+from chimera.db.models import DisclosureRecord, SwarmConfig, TaskQueue, WorkloadProfile
+from chimera.execution_env.approvals import latest_pending_approval
+from chimera.execution_env.metrics import output_metrics
+from chimera.workers.tasks import EXECUTE_APPROVED_TASK
+
+RECOMPILE_TASK = "chimera.swarm.recompile"
 
 router = APIRouter()
-Session = Annotated[AsyncSession, Depends(get_session)]
+router.include_router(approvals.router)
+router.include_router(ledger.router)
 
 _HANDLED = (TaskStatus.APPROVED, TaskStatus.EXECUTED)
 _INBOX_SOURCES = ("slack", "email", "teams", "jira")
@@ -61,6 +69,7 @@ async def get_portfolio(session: Session) -> Portfolio:
     active_swarm = (
         select(SwarmConfig.workload_id).where(SwarmConfig.is_active.is_(True)).distinct().subquery()
     )
+    disclosed = select(DisclosureRecord.workload_id).distinct().subquery()
     rows = await session.execute(
         select(
             WorkloadProfile,
@@ -69,14 +78,16 @@ async def get_portfolio(session: Session) -> Portfolio:
             func.coalesce(task_stats.c.failed, 0),
             func.coalesce(task_stats.c.minutes, 0.0),
             active_swarm.c.workload_id.is_not(None),
+            disclosed.c.workload_id.is_not(None),
         )
         .outerjoin(task_stats, task_stats.c.workload_id == WorkloadProfile.id)
         .outerjoin(active_swarm, active_swarm.c.workload_id == WorkloadProfile.id)
+        .outerjoin(disclosed, disclosed.c.workload_id == WorkloadProfile.id)
         .where(WorkloadProfile.status.not_in([WorkloadStatus.ENDED, WorkloadStatus.REJECTED]))
         .order_by(WorkloadProfile.employment_type, WorkloadProfile.company)
     )
     items = []
-    for workload, total, handled, failed, minutes, has_swarm in rows.all():
+    for workload, total, handled, failed, minutes, has_swarm, has_disclosure in rows.all():
         hours = float(minutes) / 60
         items.append(
             PortfolioItem(
@@ -91,6 +102,8 @@ async def get_portfolio(session: Session) -> Portfolio:
                 human_hours=round(hours, 2),
                 automation_roi=round(handled / hours, 2) if hours > 0 else None,
                 swarm_health=_swarm_health(bool(has_swarm), failed, total),
+                disclosure_required=workload.disclosure_required,
+                disclosure_missing=workload.disclosure_required and not has_disclosure,
             )
         )
     return Portfolio(workloads=items)
@@ -127,18 +140,46 @@ async def get_unified_inbox(
     )
 
 
+@router.get("/dashboard/metrics", response_model=OutputMetrics, tags=["dashboard"])
+async def get_output_metrics(
+    session: Session, workload_id: uuid.UUID | None = None
+) -> OutputMetrics:
+    """Per engagement and task type: handled, approved, edit and acceptance rates."""
+    return OutputMetrics(items=await output_metrics(session, workload_id))
+
+
+def _edited_text(edited: dict[str, Any]) -> str:
+    for key in ("draft", "output", "text"):
+        if isinstance(edited.get(key), str):
+            return str(edited[key])
+    return json.dumps(edited, sort_keys=True)
+
+
 @router.post("/approve/{task_id}", response_model=ApprovalResponse, tags=["hitl"])
 async def approve_task(
-    task_id: uuid.UUID, body: ApprovalRequest, session: Session
+    task_id: uuid.UUID, body: ApprovalRequest, session: Session, settings: ExecSettings
 ) -> ApprovalResponse:
-    """Record the human's approval of a drafted deliverable.
+    """Approve a task (backward-compatible).
 
-    Approval is what authorizes execution; the send itself runs afterwards in a
-    worker so this request returns immediately.
+    When the task has a pending swarm ``Approval``, this goes through the same
+    path as ``POST /approvals/{id}/decision`` and resumes the run. Otherwise it
+    records the approval and queues delivery in a worker.
     """
     task = await session.get(TaskQueue, task_id, with_for_update=True)
     if task is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "task not found")
+    pending = await latest_pending_approval(session, task_id)
+    if pending is not None:
+        decision = ApprovalDecision(
+            action="edit" if body.edited_output is not None else "approve",
+            edited_output=_edited_text(body.edited_output) if body.edited_output else None,
+            note=body.note,
+            minutes_spent=body.review_minutes,
+        )
+        result = await approvals.decide_and_resume(session, pending.id, decision, settings)
+        return ApprovalResponse(
+            task_id=task_id, status=result.task_status, approved_at=result.decided_at
+        )
     if task.status not in (TaskStatus.AWAITING_APPROVAL, TaskStatus.NEEDS_HUMAN):
         raise HTTPException(status.HTTP_409_CONFLICT, f"task is {task.status.value}")
 
@@ -152,7 +193,7 @@ async def approve_task(
     task.status = TaskStatus.APPROVED
     await session.commit()
 
-    execute_approved_task.delay(str(task.id))
+    send_task(EXECUTE_APPROVED_TASK, [str(task.id)])
     return ApprovalResponse(task_id=task.id, status=task.status, approved_at=task.approved_at)
 
 
@@ -167,5 +208,5 @@ async def recompile_swarm(workload_id: uuid.UUID, session: Session) -> Recompile
     if await session.get(WorkloadProfile, workload_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "workload not found")
 
-    job = recompile_swarm_job.delay(str(workload_id))
-    return RecompileResponse(workload_id=workload_id, job_id=job.id)
+    job = send_task(RECOMPILE_TASK, [str(workload_id)])
+    return RecompileResponse(workload_id=workload_id, job_id=str(job.id))

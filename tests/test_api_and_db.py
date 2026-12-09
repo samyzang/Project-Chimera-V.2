@@ -97,9 +97,10 @@ async def test_unified_inbox(api_client: AsyncClient, session: AsyncSession) -> 
 async def test_approve_flow(
     api_client: AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    queued: list[str] = []
+    queued: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(
-        "chimera.api.routes.execute_approved_task.delay", lambda task_id: queued.append(task_id)
+        "chimera.api.deps.celery_app.send_task",
+        lambda name, args: queued.append((name, args)),
     )
     w = await make_workload(session)
     task = TaskQueue(
@@ -116,7 +117,7 @@ async def test_approve_flow(
     )
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "APPROVED"
-    assert queued == [str(task.id)]
+    assert queued == [("chimera.execution.execute_approved", [str(task.id)])]
 
     await session.refresh(task)
     assert task.human_approved
@@ -134,11 +135,18 @@ async def test_recompile_queues_job(
     class Job:
         id = "job-1"
 
-    monkeypatch.setattr("chimera.api.routes.recompile_swarm_job.delay", lambda _: Job())
+    sent: list[tuple[str, list[str]]] = []
+
+    def fake_send(name: str, args: list[str]) -> Job:
+        sent.append((name, args))
+        return Job()
+
+    monkeypatch.setattr("chimera.api.deps.celery_app.send_task", fake_send)
     w = await make_workload(session)
     response = await api_client.post(f"/swarm/{w.id}/recompile")
     assert response.status_code == 202
     assert response.json() == {"workload_id": str(w.id), "job_id": "job-1", "status": "queued"}
+    assert sent == [("chimera.swarm.recompile", [str(w.id)])]
     assert (await api_client.post(f"/swarm/{uuid.uuid4()}/recompile")).status_code == 404
 
 
