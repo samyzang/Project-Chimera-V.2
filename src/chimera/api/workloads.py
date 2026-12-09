@@ -31,7 +31,7 @@ from chimera.core.enums import (
 from chimera.db.models import LLCComplianceProfile, Opportunity, WorkloadProfile
 
 router = APIRouter(tags=["workloads"])
-HTTP_422 = status.HTTP_422_UNPROCESSABLE_ENTITY
+HTTP_422 = status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class WorkloadCreate(BaseModel):

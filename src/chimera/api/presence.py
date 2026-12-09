@@ -37,9 +37,9 @@ async def report_activity(body: ActivityIn, session: Session, settings: ExecSett
     """Record a real input event from the user's own device."""
     now = datetime.now(UTC)
     if body.occurred_at.tzinfo is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "timestamp needs a timezone")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "timestamp needs a timezone")
     if body.occurred_at > now + timedelta(seconds=settings.presence_max_clock_skew_s):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "timestamp is in the future")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "timestamp is in the future")
     session.add(
         UserActivity(occurred_at=body.occurred_at, client=body.client, workload_id=body.workload_id)
     )

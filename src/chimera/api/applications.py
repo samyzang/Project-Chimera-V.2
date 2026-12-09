@@ -57,7 +57,7 @@ async def record_user_submission(
     try:
         log = await mark_submitted_by_user(session, application_id, confirmed=body.confirmed)
     except SubmissionNotConfirmedError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except ValueError as exc:
