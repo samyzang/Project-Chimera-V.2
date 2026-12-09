@@ -28,3 +28,8 @@ workspaces/
 # Local config holding workload ids
 config/interceptors.json
 config/tool_runners.json
+
+
+# Dashboard build and dependencies
+frontend/node_modules/
+frontend/dist/
