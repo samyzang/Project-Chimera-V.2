@@ -29,6 +29,7 @@ from chimera.core.enums import (
     WorkloadStatus,
 )
 from chimera.db.models import LLCComplianceProfile, Opportunity, WorkloadProfile
+from chimera.entities.hooks import queue_entity_plan
 
 router = APIRouter(tags=["workloads"])
 HTTP_422 = status.HTTP_422_UNPROCESSABLE_CONTENT
@@ -174,6 +175,8 @@ async def create_workload(body: WorkloadCreate, session: Session) -> WorkloadPro
     except IntegrityError as exc:
         await session.rollback()
         raise _integrity(exc) from exc
+    if opportunity is not None:
+        queue_entity_plan(opportunity_id=opportunity.id)
     return workload
 
 

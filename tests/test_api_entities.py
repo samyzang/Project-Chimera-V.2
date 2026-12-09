@@ -348,3 +348,22 @@ async def test_rules_and_transfers_through_the_api(
         json={"approved_by": "Jo"},
     )
     assert missing.status_code == 404
+
+
+async def test_converting_an_opportunity_queues_the_entity_plan(
+    api_client: AsyncClient, session: AsyncSession, sent: list[tuple[str, Any]]
+) -> None:
+    opportunity = await make_opportunity(session)
+    created = await api_client.post(
+        "/workloads",
+        json={
+            "company": "Acme",
+            "role": "Data engineer",
+            "employment_type": "CONTRACT",
+            "opportunity_id": str(opportunity.id),
+        },
+    )
+    assert created.status_code == 201
+    assert sent == [
+        ("chimera.entities.plan_for_opportunity", {"opportunity_id": str(opportunity.id)})
+    ]

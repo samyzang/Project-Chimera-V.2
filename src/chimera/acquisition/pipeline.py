@@ -45,6 +45,7 @@ from chimera.core.errors import ChimeraError
 from chimera.core.llm import StructuredLLM
 from chimera.core.prompts import PromptLoader
 from chimera.db.models import Opportunity
+from chimera.entities.hooks import queue_entity_plan
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +170,7 @@ class AcquisitionPipeline:
             result.manual_review += 1
         if processed.status is OpportunityStatus.SHORTLISTED:
             result.shortlisted += 1
+            queue_entity_plan(item.source, item.external_id)  # Module 6: entity plan
         elif processed.status is OpportunityStatus.DISCARDED:
             result.discarded += 1
 
