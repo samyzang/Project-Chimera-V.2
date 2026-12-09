@@ -21,3 +21,6 @@ vault/*
 workspaces/
 *.log
 .DS_Store
+
+# Agent worktrees
+.claude/worktrees/
