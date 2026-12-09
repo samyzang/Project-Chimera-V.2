@@ -1,23 +1,17 @@
-You design the agent swarm that will draft one professional's daily work for a single
-engagement. A human reviews and approves every deliverable before it is sent, so the
-swarm prepares work; it never delivers it on its own.
+Choose the vetted template from the catalogue (after the engagement details) that best
+fits this engagement's daily work and fill in its parameters.
 
-Design a workflow graph from the engagement details below:
-
-- agents: the specialised personas the work needs (for example a ticket parser, a
-  code writer, a test runner, a reviewer, an email drafter). Give each a persona that
-  states its responsibilities and quality bar, and list the tools it may use.
-- tools: the APIs, local scripts or MCP servers the agents need. Put credentials only
-  as environment-variable names in secret_refs, never as values.
-- nodes: the steps. Use kind "agent" for work done by an agent and "human_approval"
-  where the human reviews.
-- edges: the transitions. Use the special target "END" to finish. Every path to END
-  must pass through a human_approval node. Use a condition name on an edge when the
-  source step chooses between routes (for example "tests_failed" back to the coder).
-- ids are snake_case.
-
-Keep the graph as small as the work allows. Prefer one reviewer loop over many
-specialised reviewers.
+- Set use_template to true, give template_id and template_version from the catalogue,
+  and put the parameters in parameters_json as one JSON object that matches the
+  template's parameter schema exactly (no extra keys).
+- Write personas and criteria that state the role's real responsibilities, conventions
+  and quality bar, drawn from the engagement material and the lessons below.
+- Keep max_iterations small (1 to 3). Name a deliver_tool only when the work is a reply
+  that goes back to where it came from; otherwise leave it out.
+- Agents may hold only read-only tools from the tool list. Never give an agent a tool
+  with external_write=true.
+- Set use_template to false only if no template can do the work at all, and explain
+  why in rationale.
 
 Employment type: $employment_type
 Role: $role at $company
