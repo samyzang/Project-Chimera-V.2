@@ -17,12 +17,12 @@ def client(settings: Settings) -> AsyncClient:
 
 
 async def test_health_is_always_open() -> None:
-    async with client(Settings(api_host="0.0.0.0")) as c:  # noqa: S104
+    async with client(Settings(api_host="0.0.0.0")) as c:
         assert (await c.get("/health")).status_code == 200
 
 
 async def test_exposed_server_without_token_refuses_everything() -> None:
-    async with client(Settings(api_host="0.0.0.0")) as c:  # noqa: S104
+    async with client(Settings(api_host="0.0.0.0")) as c:
         response = await c.post("/sourcing/run")
         assert response.status_code == 503
         assert "CHIMERA_API_TOKEN" in response.json()["detail"]
@@ -39,7 +39,7 @@ async def test_token_is_required_once_set(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(
         "chimera.api.deps.celery_app.send_task", lambda name, **_: sent.append(name)
     )
-    settings = Settings(api_host="0.0.0.0", api_token="s3cret-token")  # type: ignore[arg-type]  # noqa: S104
+    settings = Settings(api_host="0.0.0.0", api_token="s3cret-token")  # type: ignore[arg-type]
     async with client(settings) as c:
         assert (await c.post("/sourcing/run")).status_code == 401
         wrong = {"Authorization": "Bearer nope"}
