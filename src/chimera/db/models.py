@@ -532,3 +532,455 @@ class LessonCandidate(TimestampMixin, Base):
     added: Mapped[str] = mapped_column(Text, nullable=False, default="")
     task_type: Mapped[str | None] = mapped_column(String(64))
     promoted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# =============================================================================
+# Module 6: legal entities and treasury
+#
+# The affiliation register (every entity the user owns, formed by Chimera or
+# not), proposed entity actions awaiting the human, compliance deadlines, bank
+# accounts, payees mirrored from the bank, standing transfer rules, transfers
+# and the bank transactions they are reconciled against. Money is
+# Numeric(14, 2) and Decimal, never float. The enum imports live here, not at
+# the top of the file, so this section merges cleanly.
+# =============================================================================
+
+from chimera.entities.enums import (  # noqa: E402
+    BusinessReason,
+    DeadlineKind,
+    EntityActionKind,
+    EntityActionStatus,
+    EntityOrigin,
+    EntityStatus,
+    EntityType,
+    TaxClassification,
+)
+from chimera.treasury.enums import (  # noqa: E402
+    AccountPurpose,
+    BankProviderKind,
+    PaymentRail,
+    TransferCharacter,
+    TransferOrigin,
+    TransferRuleKind,
+    TransferRuleStatus,
+    TransferStatus,
+)
+
+
+def _money() -> Numeric[Decimal]:
+    return Numeric(14, 2)
+
+
+class LegalEntity(TimestampMixin, Base):
+    """One legal entity in the user's affiliation register (13 CFR 121.103).
+
+    Includes entities the user already owned (origin EXTERNAL). Size figures,
+    EIN verification and the register review are set only by the human.
+    """
+
+    __tablename__ = "legal_entities"
+    __table_args__ = (
+        CheckConstraint(
+            "origin <> 'CHIMERA' OR business_reason IS NOT NULL",
+            name="chimera_entity_needs_business_reason",
+        ),
+        CheckConstraint("ein IS NULL OR ein ~ '^[0-9]{2}-[0-9]{7}$'", name="ein_format"),
+        CheckConstraint(
+            "ein_verified_at IS NULL OR (ein IS NOT NULL AND ein_verified_by IS NOT NULL)",
+            name="ein_verification_needs_ein_and_human",
+        ),
+        CheckConstraint(
+            "size_verified_at IS NULL OR (annual_receipts IS NOT NULL "
+            "AND employee_count IS NOT NULL AND size_figures_as_of IS NOT NULL "
+            "AND size_verified_by IS NOT NULL)",
+            name="size_verification_needs_figures",
+        ),
+        CheckConstraint(
+            "annual_receipts IS NULL OR annual_receipts >= 0", name="receipts_non_negative"
+        ),
+        CheckConstraint(
+            "employee_count IS NULL OR employee_count >= 0", name="employees_non_negative"
+        ),
+        CheckConstraint("char_length(formation_state) = 2", name="formation_state_code"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    legal_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    entity_type: Mapped[EntityType] = mapped_column(
+        _pg_enum(EntityType, "legal_entity_type"), nullable=False, default=EntityType.LLC
+    )
+    tax_classification: Mapped[TaxClassification] = mapped_column(
+        _pg_enum(TaxClassification, "tax_classification"),
+        nullable=False,
+        default=TaxClassification.DISREGARDED,
+    )
+    formation_state: Mapped[str] = mapped_column(String(2), nullable=False)
+    foreign_qualified_states: Mapped[list[str]] = mapped_column(
+        ARRAY(String(2)), nullable=False, server_default="{}"
+    )
+    dba_names: Mapped[list[str]] = mapped_column(
+        ARRAY(String(255)), nullable=False, server_default="{}"
+    )
+    status: Mapped[EntityStatus] = mapped_column(
+        _pg_enum(EntityStatus, "legal_entity_status"),
+        nullable=False,
+        default=EntityStatus.PROPOSED,
+        index=True,
+    )
+    origin: Mapped[EntityOrigin] = mapped_column(
+        _pg_enum(EntityOrigin, "entity_origin"), nullable=False
+    )
+    business_reason: Mapped[BusinessReason | None] = mapped_column(
+        _pg_enum(BusinessReason, "entity_business_reason")
+    )
+    reason_text: Mapped[str | None] = mapped_column(Text)
+    govcon_intended: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, doc="Will bid on government work (needs SAM)."
+    )
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("opportunities.id", ondelete="SET NULL"),
+        doc="Opportunity whose plan proposed this entity.",
+    )
+    ein: Mapped[str | None] = mapped_column(String(10))
+    ein_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ein_verified_by: Mapped[str | None] = mapped_column(String(255))
+    provider: Mapped[str | None] = mapped_column(String(32), doc="Formation provider used.")
+    provider_order_id: Mapped[str | None] = mapped_column(String(255))
+    formed_on: Mapped[date | None] = mapped_column(Date)
+    annual_receipts: Mapped[Decimal | None] = mapped_column(_money())
+    employee_count: Mapped[int | None] = mapped_column(Integer)
+    size_figures_as_of: Mapped[date | None] = mapped_column(Date)
+    size_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    size_verified_by: Mapped[str | None] = mapped_column(String(255))
+    llc_profile_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("llc_compliance_profiles.id", ondelete="SET NULL"),
+        doc="Verified SAM data, entered by the human through /llc-profiles.",
+    )
+    register_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    register_reviewed_by: Mapped[str | None] = mapped_column(String(255))
+
+
+class EntityAction(TimestampMixin, Base):
+    """A prepared entity action awaiting (or past) the human's approval.
+
+    ``human_steps`` is a checklist of ``{id, text, done_at, done_by}``; only the
+    confirm endpoint marks a step done. Nothing is submitted before approval.
+    """
+
+    __tablename__ = "entity_actions"
+    __table_args__ = (
+        CheckConstraint(
+            "status NOT IN ('APPROVED', 'SUBMITTED', 'WAITING_ON_HUMAN_STEP', 'COMPLETED') "
+            "OR (approved_at IS NOT NULL AND approved_by IS NOT NULL)",
+            name="submission_requires_approval",
+        ),
+        CheckConstraint("(kind = 'EIN') = (ein_day IS NOT NULL)", name="ein_day_only_for_ein"),
+        # The IRS online tool allows one EIN per responsible party per day.
+        Index(
+            "uq_entity_actions_one_ein_per_day",
+            "ein_day",
+            unique=True,
+            postgresql_where=text("ein_day IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("legal_entities.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("opportunities.id", ondelete="SET NULL")
+    )
+    kind: Mapped[EntityActionKind] = mapped_column(
+        _pg_enum(EntityActionKind, "entity_action_kind"), nullable=False
+    )
+    status: Mapped[EntityActionStatus] = mapped_column(
+        _pg_enum(EntityActionStatus, "entity_action_status"),
+        nullable=False,
+        default=EntityActionStatus.PROPOSED,
+        index=True,
+    )
+    payload: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default="{}", doc="Prepared documents and filing data."
+    )
+    cost_estimate: Mapped[Decimal | None] = mapped_column(_money())
+    annual_cost: Mapped[Decimal | None] = mapped_column(
+        _money(), doc="Yearly carrying cost this action adds."
+    )
+    human_steps: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    approved_by: Mapped[str | None] = mapped_column(String(255))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejected_by: Mapped[str | None] = mapped_column(String(255))
+    provider: Mapped[str | None] = mapped_column(String(32))
+    provider_ref: Mapped[str | None] = mapped_column(String(255))
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
+    ein_day: Mapped[date | None] = mapped_column(
+        Date, doc="US Eastern calendar day of an EIN action; unique across EIN actions."
+    )
+
+
+class ComplianceDeadline(TimestampMixin, Base):
+    """A filing or renewal an entity owes. An overdue one blocks bids from that entity."""
+
+    __tablename__ = "compliance_deadlines"
+    __table_args__ = (
+        UniqueConstraint(
+            "entity_id", "kind", "jurisdiction", "due_date", name="entity_kind_place_due"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("legal_entities.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind: Mapped[DeadlineKind] = mapped_column(
+        _pg_enum(DeadlineKind, "compliance_deadline_kind"), nullable=False
+    )
+    jurisdiction: Mapped[str] = mapped_column(
+        String(8), nullable=False, doc="Two-letter state code, 'US' (IRS) or 'SAM'."
+    )
+    due_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    done_by: Mapped[str | None] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text, nullable=False, doc="Citation for the rule.")
+
+
+class IntercompanyAgreement(TimestampMixin, Base):
+    """A signed intercompany agreement, recorded by the human on one entity's side.
+
+    A transfer between two entities needs an active record on *both* sides.
+    """
+
+    __tablename__ = "intercompany_agreements"
+    __table_args__ = (
+        UniqueConstraint("entity_id", "counterparty_entity_id", name="entity_counterparty"),
+        CheckConstraint("entity_id <> counterparty_entity_id", name="two_distinct_entities"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("legal_entities.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    counterparty_entity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("legal_entities.id", ondelete="CASCADE"), nullable=False
+    )
+    signed_on: Mapped[date] = mapped_column(Date, nullable=False)
+    recorded_by: Mapped[str] = mapped_column(String(255), nullable=False)
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    document_ref: Mapped[str | None] = mapped_column(Text)
+
+
+class BankAccount(TimestampMixin, Base):
+    """One of an entity's own bank accounts. ``token_env`` names an env var, never a token."""
+
+    __tablename__ = "bank_accounts"
+    __table_args__ = (
+        UniqueConstraint("entity_id", "purpose", name="entity_purpose"),
+        UniqueConstraint("provider", "external_account_id", name="provider_external_account"),
+        CheckConstraint(
+            "provider <> 'MERCURY' OR (token_env IS NOT NULL AND external_account_id IS NOT NULL)",
+            name="mercury_needs_token_env_and_account",
+        ),
+        CheckConstraint(
+            "token_env IS NULL OR token_env ~ '^[A-Z][A-Z0-9_]{1,127}$'", name="token_env_is_name"
+        ),
+        CheckConstraint(
+            "(verified_at IS NULL) = (verified_by IS NULL)", name="verification_by_human"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("legal_entities.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    provider: Mapped[BankProviderKind] = mapped_column(
+        _pg_enum(BankProviderKind, "bank_provider"), nullable=False
+    )
+    external_account_id: Mapped[str | None] = mapped_column(String(255))
+    purpose: Mapped[AccountPurpose] = mapped_column(
+        _pg_enum(AccountPurpose, "bank_account_purpose"), nullable=False
+    )
+    last4: Mapped[str | None] = mapped_column(String(4))
+    token_env: Mapped[str | None] = mapped_column(String(128))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    verified_by: Mapped[str | None] = mapped_column(String(255))
+
+
+class Payee(TimestampMixin, Base):
+    """A recipient the human created in the bank's own app. Chimera never creates or edits one.
+
+    Only a fingerprint of the bank details is kept, to detect changes (which
+    restart the cooling-off period); account numbers are never stored.
+    """
+
+    __tablename__ = "payees"
+    __table_args__ = (
+        UniqueConstraint("entity_id", "provider_recipient_id", name="entity_recipient"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("legal_entities.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    provider_recipient_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    details_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    details_fingerprint: Mapped[str | None] = mapped_column(String(64))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    linked_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("bank_accounts.id", ondelete="SET NULL"),
+        doc="Set by the human when this payee is an account of another of the user's entities.",
+    )
+    linked_by: Mapped[str | None] = mapped_column(String(255))
+
+
+class TransferRule(TimestampMixin, Base):
+    """A standing rule between two accounts of one entity, approved once by the human."""
+
+    __tablename__ = "transfer_rules"
+    __table_args__ = (
+        CheckConstraint("from_account_id <> to_account_id", name="distinct_accounts"),
+        CheckConstraint("per_transfer_cap > 0 AND monthly_cap > 0", name="positive_caps"),
+        CheckConstraint(
+            "status <> 'ACTIVE' OR (approved_at IS NOT NULL AND approved_by IS NOT NULL)",
+            name="active_requires_approval",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("legal_entities.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    from_account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bank_accounts.id", ondelete="RESTRICT"), nullable=False
+    )
+    to_account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bank_accounts.id", ondelete="RESTRICT"), nullable=False
+    )
+    kind: Mapped[TransferRuleKind] = mapped_column(
+        _pg_enum(TransferRuleKind, "transfer_rule_kind"), nullable=False
+    )
+    parameters: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    per_transfer_cap: Mapped[Decimal] = mapped_column(_money(), nullable=False)
+    monthly_cap: Mapped[Decimal] = mapped_column(_money(), nullable=False)
+    status: Mapped[TransferRuleStatus] = mapped_column(
+        _pg_enum(TransferRuleStatus, "transfer_rule_status"),
+        nullable=False,
+        default=TransferRuleStatus.PROPOSED,
+    )
+    description: Mapped[str | None] = mapped_column(Text)
+    approved_by: Mapped[str | None] = mapped_column(String(255))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Transfer(TimestampMixin, Base):
+    """One movement of money. Executed only from an APPROVED row, once, by a worker."""
+
+    __tablename__ = "transfers"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="positive_amount"),
+        CheckConstraint(
+            "(to_account_id IS NULL) <> (payee_id IS NULL)", name="exactly_one_destination"
+        ),
+        CheckConstraint(
+            "status NOT IN ('SENT', 'SETTLED') OR approved_at IS NOT NULL "
+            "OR (rule_id IS NOT NULL AND within_rule_limits)",
+            name="sending_requires_approval_or_rule",
+        ),
+        CheckConstraint("origin <> 'RULE' OR rule_id IS NOT NULL", name="rule_origin_has_rule"),
+        CheckConstraint(
+            "NOT within_rule_limits OR (rule_id IS NOT NULL AND character = 'OWN_ACCOUNT' "
+            "AND rail = 'INTERNAL' AND to_account_id IS NOT NULL)",
+            name="autonomy_only_own_account",
+        ),
+        CheckConstraint(
+            "(approved_at IS NULL) = (approved_by IS NULL)", name="approval_by_named_human"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("legal_entities.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    from_account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bank_accounts.id", ondelete="RESTRICT"), nullable=False
+    )
+    to_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("bank_accounts.id", ondelete="RESTRICT")
+    )
+    payee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("payees.id", ondelete="RESTRICT"))
+    amount: Mapped[Decimal] = mapped_column(_money(), nullable=False)
+    status: Mapped[TransferStatus] = mapped_column(
+        _pg_enum(TransferStatus, "transfer_status"),
+        nullable=False,
+        default=TransferStatus.PROPOSED,
+        index=True,
+    )
+    origin: Mapped[TransferOrigin] = mapped_column(
+        _pg_enum(TransferOrigin, "transfer_origin"), nullable=False
+    )
+    character: Mapped[TransferCharacter] = mapped_column(
+        _pg_enum(TransferCharacter, "transfer_character"), nullable=False
+    )
+    rail: Mapped[PaymentRail] = mapped_column(_pg_enum(PaymentRail, "payment_rail"), nullable=False)
+    rule_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("transfer_rules.id", ondelete="RESTRICT")
+    )
+    within_rule_limits: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        doc="Created by an ACTIVE rule and inside all its limits, so it may run unattended.",
+    )
+    source_transaction_id: Mapped[str | None] = mapped_column(String(255))
+    idempotency_key: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    requested_by: Mapped[str | None] = mapped_column(String(255))
+    approved_by: Mapped[str | None] = mapped_column(String(255))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejected_by: Mapped[str | None] = mapped_column(String(255))
+    external_id: Mapped[str | None] = mapped_column(String(255))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reason: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class BankTransactionRecord(TimestampMixin, Base):
+    """A transaction seen in an entity's bank account (polling now, a webhook later).
+
+    Rules run only on settled deposits recorded here, so every autonomous amount
+    traces back to bank data. Anything Chimera did not expect is flagged.
+    """
+
+    __tablename__ = "bank_transactions"
+    __table_args__ = (
+        UniqueConstraint("bank_account_id", "external_id", name="account_external_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    bank_account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bank_accounts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("legal_entities.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    external_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(_money(), nullable=False, doc="Negative = outgoing.")
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    kind: Mapped[str | None] = mapped_column(String(64))
+    counterparty_id: Mapped[str | None] = mapped_column(String(255))
+    counterparty_name: Mapped[str | None] = mapped_column(String(255))
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    settled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    rules_applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    transfer_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("transfers.id", ondelete="SET NULL")
+    )
+    flagged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    flag_reason: Mapped[str | None] = mapped_column(Text)
