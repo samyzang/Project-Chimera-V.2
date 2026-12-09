@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from celery import Celery
+from celery.schedules import crontab
 
 from chimera.core.config import get_settings
 
@@ -33,5 +34,15 @@ celery_app.conf.update(
         "chimera.execution.*": {"queue": "execution"},
         "chimera.acquisition.*": {"queue": "acquisition"},
         "chimera.application.*": {"queue": "acquisition"},
+    },
+    beat_schedule={
+        "sweep-stale-approvals": {
+            "task": "chimera.execution.sweep_stale_approvals",
+            "schedule": crontab(minute="*/15"),
+        },
+        "poll-interceptors": {
+            "task": "chimera.execution.poll_all_interceptors",
+            "schedule": 120.0,
+        },
     },
 )

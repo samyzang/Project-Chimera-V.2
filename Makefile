@@ -1,4 +1,4 @@
-.PHONY: install up down migrate revision serve worker test lint typecheck check
+.PHONY: install up down migrate revision serve worker beat test lint typecheck check
 
 install:        ## Install dependencies (incl. dev tools)
 	uv sync
@@ -20,6 +20,9 @@ serve:
 
 worker:
 	uv run chimera worker
+
+beat:
+	uv run chimera beat
 
 test:
 	uv run pytest

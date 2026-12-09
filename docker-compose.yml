@@ -61,6 +61,12 @@ services:
       migrate: { condition: service_completed_successfully }
       hindsight: { condition: service_started }
 
+  beat:
+    <<: *app
+    command: ["chimera", "beat"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
 volumes:
   pgdata:
   hindsight:
