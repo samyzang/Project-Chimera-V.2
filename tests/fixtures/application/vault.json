@@ -1,0 +1,57 @@
+{
+  "identity": {
+    "full_name": "Alex Rivera",
+    "email": "alex@example.com",
+    "phone": "+1 555 0100",
+    "location": "Austin, TX, USA",
+    "linkedin_url": "https://www.linkedin.com/in/example",
+    "date_of_birth": "1990-01-01",
+    "photo": "me.jpg",
+    "work_authorization": ["US"]
+  },
+  "experience": [
+    {
+      "id": "exp-acme",
+      "company": "Acme QA",
+      "title": "QA Automation Engineer",
+      "start": "2022-01",
+      "end": null,
+      "verified": true,
+      "achievements": [
+        {"id": "exp-acme-a1", "text": "Built a Playwright suite covering 400 flows.", "verified": true},
+        {"id": "exp-acme-a2", "text": "Led a team of 40 engineers.", "verified": false}
+      ]
+    },
+    {
+      "id": "exp-ghost",
+      "company": "Ghost Corp",
+      "title": "Principal Architect",
+      "start": "2018-01",
+      "end": "2021-12",
+      "achievements": ["Designed everything."]
+    },
+    {
+      "company": "Data Co",
+      "title": "Data Analyst",
+      "start": "2019-03",
+      "end": "2021-12",
+      "verified": true,
+      "achievements": ["Automated weekly SQL reporting."]
+    }
+  ],
+  "education": [
+    {"id": "edu-ut", "institution": "University of Texas", "degree": "BSc Computer Science", "year": 2019, "verified": true}
+  ],
+  "skills": [
+    {"id": "skill-python", "name": "Python", "verified": true},
+    {"id": "skill-playwright", "name": "Playwright", "verified": true},
+    "Kubernetes"
+  ],
+  "certifications": [
+    {"id": "cert-istqb", "name": "ISTQB Foundation", "issuer": "ISTQB", "verified": true}
+  ],
+  "languages": [
+    {"id": "lang-en", "language": "English", "level": "native", "verified": true},
+    {"id": "lang-de", "language": "German", "level": "B2", "verified": true}
+  ]
+}

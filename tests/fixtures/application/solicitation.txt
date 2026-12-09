@@ -1,0 +1,17 @@
+COMBINED SYNOPSIS/SOLICITATION
+Solicitation Number: W912DY-26-Q-0042
+This is a request for quotes (RFQ) for commercial services under FAR Part 12.
+
+SCHEDULE OF SUPPLIES/SERVICES
+CLIN 0001 - Software test automation services, 12 months, 1 job
+CLIN 0002 - Test reporting dashboard, 1 each
+
+Amendment 0001 dated 2026-11-20 extended the response date.
+Amendment 0002 dated 2026-11-28 answered vendor questions.
+
+ADDENDUM TO FAR 52.212-1, INSTRUCTIONS TO OFFERORS
+Quotes must include the following:
+Completed SF 1449: Blocks 12, 17 (to include CAGE code and UEI), 30A-C.
+Completed SF 30: Blocks 8, 15A-C (for all amendments issued).
+Past performance: up to three references for similar work in the last three years.
+Offerors shall submit quotes by email.
