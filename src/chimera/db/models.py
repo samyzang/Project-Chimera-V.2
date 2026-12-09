@@ -20,11 +20,13 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID, ExcludeConstraint
@@ -186,6 +188,15 @@ class WorkloadProfile(TimestampMixin, Base):
         default=Decimal("0"),
         doc="Elective 401(k)/403(b) deferrals this year through this employer (402(g)).",
     )
+    retirement_deferral_year: Mapped[int | None] = mapped_column(
+        Integer, doc="Tax year retirement_deferral_ytd belongs to; other years are ignored."
+    )
+    subcontract_paid_total: Mapped[Decimal | None] = mapped_column(
+        Numeric(14, 2), doc="Amount paid under this set-aside contract so far."
+    )
+    subcontract_paid_to_others: Mapped[Decimal | None] = mapped_column(
+        Numeric(14, 2), doc="Part of it paid to firms that are not similarly situated."
+    )
     llc_profile_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("llc_compliance_profiles.id", ondelete="RESTRICT")
     )
@@ -234,6 +245,10 @@ class ApplicationLog(TimestampMixin, Base):
     user_verified_submission: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     notes: Mapped[str | None] = mapped_column(Text)
+    draft_content: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB, doc="Resume, cover letter and claims with the vault fact ids behind each."
+    )
+    regional_format: Mapped[str | None] = mapped_column(String(16))
 
     workload: Mapped[WorkloadProfile] = relationship(back_populates="applications")
 
@@ -278,6 +293,15 @@ class TaskQueue(TimestampMixin, Base):
         CheckConstraint(
             "status <> 'EXECUTED' OR human_approved",
             name="execution_requires_approval",
+        ),
+        # One task per inbound message, even when two pollers race.
+        Index(
+            "uq_task_queue_inbound_item",
+            "workload_id",
+            "source",
+            text("(input_data->>'external_id')"),
+            unique=True,
+            postgresql_where=text("input_data ? 'external_id'"),
         ),
     )
 
@@ -440,8 +464,33 @@ class Opportunity(TimestampMixin, Base):
     score_breakdown: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     compliance_decision: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     discard_reason: Mapped[str | None] = mapped_column(Text)
+    manual_review: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+        doc="Needs a human look: CUI quarantine, CMMC flags or unclear requirements.",
+    )
     raw: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
     workload_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("workload_profiles.id", ondelete="SET NULL"),
         doc="Set when the opportunity is won and becomes a workload.",
+    )
+
+
+class UserActivity(Base):
+    """A real activity event reported by the user's own client. Presence derives from these."""
+
+    __tablename__ = "user_activity"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    client: Mapped[str] = mapped_column(String(64), nullable=False)
+    workload_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workload_profiles.id", ondelete="CASCADE")
+    )
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -10,7 +10,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import case, func, select
 
-from chimera.api import applications, approvals, ledger, opportunities
+from chimera.api import applications, approvals, ledger, opportunities, presence
 from chimera.api.deps import ExecSettings, Session, send_task
 from chimera.api.schemas import (
     ApprovalRequest,
@@ -37,6 +37,7 @@ router.include_router(approvals.router)
 router.include_router(ledger.router)
 router.include_router(applications.router)
 router.include_router(opportunities.router)
+router.include_router(presence.router)
 
 _HANDLED = (TaskStatus.APPROVED, TaskStatus.EXECUTED)
 _INBOX_SOURCES = ("slack", "email", "teams", "jira")

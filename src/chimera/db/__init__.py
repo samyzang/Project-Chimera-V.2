@@ -9,6 +9,7 @@ from chimera.db.models import (
     SwarmConfig,
     TaskQueue,
     TimeEntry,
+    UserActivity,
     WorkloadProfile,
 )
 
@@ -21,5 +22,6 @@ __all__ = [
     "SwarmConfig",
     "TaskQueue",
     "TimeEntry",
+    "UserActivity",
     "WorkloadProfile",
 ]

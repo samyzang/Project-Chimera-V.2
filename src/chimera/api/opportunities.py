@@ -36,6 +36,7 @@ class OpportunityOut(BaseModel):
     score_breakdown: dict[str, Any] | None
     compliance_decision: dict[str, Any] | None
     discard_reason: str | None
+    manual_review: bool
 
 
 class OpportunityStatusUpdate(BaseModel):

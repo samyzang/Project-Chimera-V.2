@@ -122,8 +122,13 @@ async def build_panel(
         if w.employment_type is not EmploymentType.GOVCON:
             continue
         data = inputs.get(w.id, {})
-        total = data.get("paid_total")
-        others = data.get("paid_to_others")
+        # Columns on the workload win; the JSON file is a fallback for older setups.
+        total = w.subcontract_paid_total
+        if total is None:
+            total = data.get("paid_total")
+        others = w.subcontract_paid_to_others
+        if others is None:
+            others = data.get("paid_to_others")
         percent = (
             round(100 * float(others) / float(total), 2)
             if total is not None and others is not None and float(total) > 0
@@ -141,7 +146,16 @@ async def build_panel(
         )
 
     deferrals = deferral_summary(
-        sum((w.retirement_deferral_ytd for w in workloads), Decimal(0)), today.year
+        sum(
+            (
+                w.retirement_deferral_ytd
+                for w in workloads
+                # A row with no year recorded counts, so an overrun is never hidden.
+                if w.retirement_deferral_year in (None, today.year)
+            ),
+            Decimal(0),
+        ),
+        today.year,
     )
 
     weeks = settings.eu_reference_weeks

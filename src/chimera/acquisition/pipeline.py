@@ -349,6 +349,10 @@ class AcquisitionPipeline:
             "score_breakdown": processed.score.breakdown() if processed.score else None,
             "compliance_decision": compliance,
             "discard_reason": processed.discard_reason,
+            "manual_review": bool(
+                processed.decision is not None
+                and (processed.decision.manual_review or processed.decision.quarantined)
+            ),
             "raw": raw,
         }
         stmt = insert(Opportunity).values(**values)

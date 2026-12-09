@@ -91,3 +91,69 @@ async def test_opportunities_listed_by_fit(
     assert [r["id"] for r in shortlisted] == [rows[0]["id"]]
     assert (await api_client.post("/sourcing/run")).status_code == 202
     assert sent == [("chimera.acquisition.run_sourcing", [])]
+
+
+async def test_presence_comes_only_from_reported_activity(api_client: AsyncClient) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    assert (await api_client.get("/presence")).json()["status"] == "AWAY"
+    future = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    bad = await api_client.post("/presence/activity", json={"occurred_at": future, "client": "x"})
+    assert bad.status_code == 422
+    now = datetime.now(UTC).isoformat()
+    ok = await api_client.post("/presence/activity", json={"occurred_at": now, "client": "laptop"})
+    assert ok.status_code == 204
+    assert (await api_client.get("/presence")).json()["status"] == "ACTIVE"
+
+
+async def test_compliance_reads_workload_columns(
+    api_client: AsyncClient, session: AsyncSession
+) -> None:
+    from datetime import UTC, date, datetime
+    from decimal import Decimal
+
+    from chimera.core.enums import DataClass, WorkloadStatus
+    from chimera.db.models import LLCComplianceProfile
+
+    llc = LLCComplianceProfile(
+        entity_name="Acme LLC",
+        uei="ABCDEFGHJKLM",
+        cage_code="1A2B3",
+        sam_expiration_date=date(2027, 6, 1),
+    )
+    session.add(llc)
+    await session.commit()
+    year = datetime.now(UTC).year
+    session.add_all(
+        [
+            WorkloadProfile(
+                company="Agency",
+                role="Data",
+                employment_type=EmploymentType.GOVCON,
+                data_class=DataClass.FCI,
+                llc_profile_id=llc.id,
+                status=WorkloadStatus.ACTIVE,
+                subcontract_paid_total=Decimal(1000),
+                subcontract_paid_to_others=Decimal(450),
+            ),
+            WorkloadProfile(
+                company="This year",
+                role="QA",
+                employment_type=EmploymentType.W2,
+                retirement_deferral_ytd=Decimal(10000),
+                retirement_deferral_year=year,
+            ),
+            WorkloadProfile(
+                company="Last year",
+                role="QA",
+                employment_type=EmploymentType.W2,
+                retirement_deferral_ytd=Decimal(20000),
+                retirement_deferral_year=year - 1,
+            ),
+        ]
+    )
+    await session.commit()
+    panel = (await api_client.get("/compliance")).json()
+    assert panel["subcontracting"][0]["percent"] == 45.0
+    assert panel["subcontracting"][0]["level"] != "ok"
+    assert panel["retirement_deferrals"]["total_ytd"] == 10000.0

@@ -299,6 +299,8 @@ def attach_draft(log: ApplicationLog, draft: ApplicationDraft) -> ApplicationLog
         raise ValueError(f"cannot attach a draft to an application in {log.status}")
     log.resume_version = draft.resume_version
     log.cover_letter_version = draft.cover_letter_version
+    log.draft_content = draft.model_dump(mode="json")
+    log.regional_format = draft.format.value
     log.status = ApplicationStatus.AWAITING_REVIEW
     log.notes = (
         f"Draft ready for review ({draft.format.value}, {len(draft.claims)} grounded claims). "
