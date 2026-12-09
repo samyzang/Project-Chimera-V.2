@@ -26,4 +26,18 @@
   - The form filler never clicks submit or touches a CAPTCHA; LinkedIn/Indeed/Wellfound
     are never fetched or filled.
   - Presence comes only from real calendar blocks and reported activity; no setter, no heartbeat.
+  - A new entity only for LIABILITY_SEGREGATION, CLIENT_REQUIRES_SEPARATE_ENTITY or
+    NO_ENTITY_YET; size, set-aside, certification, exclusion-avoidance and nominee purposes
+    fail closed (`entities/reasons.py`). A new entity inherits no certification, set-aside,
+    past performance or clearance.
+  - SBA size comes only from `aggregate_size` (all affiliates summed, human-verified, fresh,
+    register reviewed); otherwise None and set-asides are blocked. A GovCon profile must be
+    linked to a register entity in good standing, or every bid from it is blocked.
+  - Chimera never signs, attests, certifies or makes size representations, never scripts the
+    IRS EIN tool or SAM.gov. Entity actions need a named approver (DB check); human steps
+    are marked done only by the confirm endpoint; at most one EIN action per day.
+  - Money moves without fresh approval only under an ACTIVE human-approved rule between one
+    entity's own verified accounts, amount from a settled deposit, within both caps (DB
+    check). Otherwise one PROPOSED transfer for the full amount: never split or re-timed.
+    Payees come only from the bank, after cooling-off; wires are never sent by the API.
 - No secrets in code or blueprints; settings come from `.env` via pydantic-settings.

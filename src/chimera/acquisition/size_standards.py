@@ -102,7 +102,9 @@ def load_size_standards() -> SizeStandardTable:
 class SizeFigures(BaseModel):
     """The LLC's size, as calculated under 13 CFR 121.104 / 121.106 including affiliates.
 
-    Stored under :data:`SIZE_KEY` in ``active_clearances``. Counts only with
+    In production it is built from the entity register by
+    :func:`chimera.acquisition.compliance.load_credentials` (every affiliate summed); a
+    figure under :data:`SIZE_KEY` on a profile alone is ignored there. Counts only with
     ``verified: true`` and while ``expires`` (if set) has not passed.
     """
 

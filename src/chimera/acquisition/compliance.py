@@ -23,10 +23,12 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from datetime import date, timedelta
+from decimal import Decimal
 from enum import IntEnum
 from typing import Any, Final
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chimera.acquisition.govcon_scan import TextScanResult
@@ -40,7 +42,9 @@ from chimera.acquisition.size_standards import (
 from chimera.core.errors import ComplianceViolationError
 from chimera.core.llm import StructuredLLM
 from chimera.core.prompts import PromptLoader, get_prompt_loader
-from chimera.db.models import LLCComplianceProfile
+from chimera.db.models import LegalEntity, LLCComplianceProfile
+from chimera.entities.size import aggregate_size
+from chimera.entities.standing import entity_in_good_standing
 
 CMMC_PHASE2_FLAG: Final = (
     "CMMC Level 2 (C3PAO) required, but CMMC Phase II suspended since 2026-07-13; "
@@ -129,6 +133,11 @@ class ComplianceCredentials(BaseModel):
         default=None,
         description="Average annual receipts / employees under 13 CFR 121.104/106; None "
         "means unverified, which blocks small-business set-asides.",
+    )
+    standing_problems: tuple[str, ...] = Field(
+        default=(),
+        description="Why the entity behind this profile is not in good standing (from the "
+        "entity register). Any entry blocks every bid from it.",
     )
 
     @field_validator("credentials", mode="before")
@@ -415,6 +424,8 @@ def evaluate_eligibility(
     if requirements.requirements_unclear:
         reasons.append("requirements could not be determined; manual review required")
 
+    reasons.extend(f"entity not in good standing: {p}" for p in credentials.standing_problems)
+
     if credentials.sam_expiration_date < check_day:
         reasons.append(
             f"SAM.gov registration expires {credentials.sam_expiration_date.isoformat()}, "
@@ -502,9 +513,19 @@ def ensure_eligible(
 
 
 async def load_credentials(
-    session: AsyncSession, llc_profile_id: uuid.UUID
+    session: AsyncSession, llc_profile_id: uuid.UUID, *, today: date | None = None
 ) -> ComplianceCredentials:
-    """Load the LLC's verified credentials from PostgreSQL.
+    """Load the LLC's verified credentials from PostgreSQL, joined with the entity register.
+
+    Size always comes from :func:`chimera.entities.size.aggregate_size`: the verified
+    figures of every entity the user controls, summed (13 CFR 121.103(a)(6)). A figure
+    stored on the profile alone never counts, because it may leave out affiliates. When
+    the register cannot give a verified, fresh total, size is ``None`` and every
+    small-business set-aside is blocked.
+
+    The profile must be linked to a register entity in good standing
+    (:func:`chimera.entities.standing.entity_in_good_standing`); otherwise every bid from
+    it is blocked.
 
     Raises:
         ComplianceViolationError: If no profile exists (no verified credentials at all).
@@ -512,7 +533,33 @@ async def load_credentials(
     profile = await session.get(LLCComplianceProfile, llc_profile_id)
     if profile is None:
         raise ComplianceViolationError("*", [f"no LLC compliance profile {llc_profile_id}"])
-    return ComplianceCredentials.from_profile(profile)
+    credentials = ComplianceCredentials.from_profile(profile)
+
+    total = await aggregate_size(session, today=today)
+    size = (
+        None
+        if total is None
+        else SizeFigures(
+            average_annual_receipts_usd=total.annual_receipts,
+            average_employees=Decimal(total.employee_count),
+            verified=True,
+            as_of=total.oldest_figures_as_of,
+        )
+    )
+
+    entity = await session.scalar(
+        select(LegalEntity).where(LegalEntity.llc_profile_id == profile.id).limit(1)
+    )
+    if entity is None:
+        problems = [
+            "this LLC profile is not linked to an entity in the entity register; "
+            "register the LLC (POST /entities) and link it"
+        ]
+    else:
+        in_good_standing, problems = await entity_in_good_standing(session, entity.id, today)
+        if in_good_standing:
+            problems = []
+    return credentials.model_copy(update={"size": size, "standing_problems": tuple(problems)})
 
 
 async def extract_requirements(
