@@ -4,20 +4,49 @@
     "email": "you@example.com",
     "phone": "+1 555 0100",
     "location": "City, Country",
+    "linkedin_url": null,
+    "website": null,
     "work_authorization": ["US"]
   },
   "experience": [
     {
+      "id": "exp-example-corp",
       "company": "Example Corp",
       "title": "QA Automation Engineer",
       "start": "2022-01",
       "end": null,
-      "achievements": ["Built a Playwright regression suite covering 400 flows."],
+      "location": "Remote",
+      "verified": true,
+      "achievements": [
+        {
+          "id": "exp-example-corp-a1",
+          "text": "Built a Playwright regression suite covering 400 flows.",
+          "verified": true
+        },
+        {
+          "id": "exp-example-corp-a2",
+          "text": "Cut release regression time from two days to three hours.",
+          "verified": false
+        }
+      ]
+    }
+  ],
+  "education": [
+    {
+      "id": "edu-example-university",
+      "institution": "Example University",
+      "degree": "BSc Computer Science",
+      "year": 2019,
       "verified": true
     }
   ],
-  "education": [{"institution": "Example University", "degree": "BSc Computer Science", "year": 2019}],
-  "skills": ["Python", "Playwright", "SQL"],
+  "skills": [
+    {"id": "skill-python", "name": "Python", "verified": true},
+    {"id": "skill-playwright", "name": "Playwright", "verified": true},
+    {"id": "skill-sql", "name": "SQL", "verified": true}
+  ],
   "certifications": [],
-  "languages": [{"language": "English", "level": "native"}]
+  "languages": [
+    {"id": "lang-english", "language": "English", "level": "native", "verified": true}
+  ]
 }
