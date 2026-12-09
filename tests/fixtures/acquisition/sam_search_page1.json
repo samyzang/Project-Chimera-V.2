@@ -1,0 +1,14 @@
+{
+  "totalRecords": 3,
+  "limit": 2,
+  "offset": 1,
+  "opportunitiesData": [
+    {
+      "noticeId": "ghi789",
+      "title": "Help Desk Support",
+      "postedDate": "2026-12-07",
+      "naicsCode": "541513",
+      "description": ""
+    }
+  ]
+}

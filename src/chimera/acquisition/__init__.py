@@ -1,7 +1,11 @@
-"""Module 1: Global & Public Sector Sourcing Engine (the Volume Scout).
+"""Module 1: sanctioned sourcing, the GovCon compliance gate and fit scoring.
 
-Built so far: the Chimera Volume Scorer weighting (``scoring``) and the GovCon
-compliance gate (``compliance``). Planned: source adapters (SAM.gov and other
-official APIs/feeds), language detection and translation, and the LLM scoring
-pipeline that pushes opportunities above the threshold to Module 2.
+* ``sources``: SAM.gov API and bulk CSV, Greenhouse/Lever/Ashby public boards,
+  USAJOBS and Adzuna, all yielding :class:`~chimera.acquisition.sources.RawOpportunity`.
+  Link-out-only sites (LinkedIn, Indeed, Wellfound, Workday) are never fetched.
+* ``language``: local detection and translation to English.
+* ``govcon_scan`` + ``compliance``: CUI quarantine, AI-clause flags and the
+  fail-closed eligibility gate; ``thresholds``: effective-dated FAR thresholds.
+* ``scoring``: the fit scorer (``FitScore``) and the legacy ``VolumeScore``.
+* ``pipeline`` and ``jobs``: the end-to-end run and its Celery tasks.
 """

@@ -1,0 +1,22 @@
+{
+  "SearchResult": {
+    "SearchResultCount": 1,
+    "SearchResultItems": [
+      {
+        "MatchedObjectId": "800001",
+        "MatchedObjectDescriptor": {
+          "PositionID": "IT-26-001",
+          "PositionTitle": "IT Specialist (Data Management)",
+          "PositionURI": "https://www.usajobs.gov/job/800001",
+          "PositionLocationDisplay": "Washington, District of Columbia",
+          "OrganizationName": "Internal Revenue Service",
+          "QualificationSummary": "One year of specialized experience.",
+          "PublicationStartDate": "2026-12-01T00:00:00.0000",
+          "ApplicationCloseDate": "2026-12-15T23:59:59.9970",
+          "UserArea": {"Details": {"JobSummary": "Manage data pipelines.", "MajorDuties": ["Clean data", "Write reports"]}}
+        }
+      }
+    ],
+    "UserArea": {"NumberOfPages": "1"}
+  }
+}
