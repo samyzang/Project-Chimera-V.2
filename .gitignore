@@ -24,3 +24,6 @@ workspaces/
 
 # Agent worktrees
 .claude/worktrees/
+
+# Local config holding workload ids
+config/interceptors.json

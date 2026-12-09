@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     # --- Sourcing (Module 1) -----------------------------------------------
     sam_gov_api_key: SecretStr | None = None
     sam_gov_base_url: str = "https://api.sam.gov/opportunities/v2/search"
-    volume_score_threshold: float = Field(default=85.0, ge=0, le=100)
+    # Source lists, budgets and fit weights: chimera.acquisition.settings.
 
     # --- Applications (Module 2) ------------------------------------------
     vault_path: Path = Field(
@@ -88,7 +88,7 @@ class Settings(BaseSettings):
     # --- Execution environment (Module 4) ---------------------------------
     workspace_image: str = "python:3.12-slim"
     workspace_root: Path = PROJECT_ROOT / "workspaces"
-    hitl_confidence_threshold: float = Field(default=0.90, ge=0, le=1)
+    # Review gate, workspace limits and compliance inputs: chimera.execution_env.settings.
 
     # --- Paths ---------------------------------------------------------------
     prompts_dir: Path = PROJECT_ROOT / "prompts"

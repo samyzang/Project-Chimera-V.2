@@ -511,3 +511,11 @@ def test_disclosure_label_when_required() -> None:
     assert apply_disclosure_label("Done.", policy(), s) == "Done."
     always = s.model_copy(update={"ai_disclosure_always": True})
     assert apply_disclosure_label("Done.", policy(), always).endswith("[AI-assisted]")
+
+
+def test_interceptor_example_config_parses() -> None:
+    from chimera.core.config import PROJECT_ROOT
+    from chimera.execution_env.interceptors.base import load_source_configs
+
+    configs = load_source_configs(PROJECT_ROOT / "config" / "interceptors.example.json")
+    assert [c.source for c in next(iter(configs.values()))] == ["slack", "email", "jira"]
