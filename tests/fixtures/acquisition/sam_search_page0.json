@@ -16,6 +16,9 @@
       "naicsCode": "541511",
       "classificationCode": "D399",
       "description": "https://api.sam.gov/prod/opportunities/v1/noticedesc?noticeid=abc123",
+      "resourceLinks": [
+        "https://sam.gov/api/prod/opps/v3/opportunities/resources/files/f1/download?api_key=null&token="
+      ],
       "uiLink": "https://sam.gov/opp/abc123/view",
       "placeOfPerformance": {"city": {"name": "Arlington"}, "state": {"code": "VA"}, "country": {"code": "USA"}}
     },
@@ -26,7 +29,8 @@
       "postedDate": "2026-12-08",
       "naicsCode": "541512",
       "responseDeadLine": "2026-12-28T17:00:00-05:00",
-      "description": "https://api.sam.gov/prod/opportunities/v1/noticedesc?noticeid=def456"
+      "description": "https://api.sam.gov/prod/opportunities/v1/noticedesc?noticeid=def456",
+      "resourceLinks": null
     }
   ]
 }

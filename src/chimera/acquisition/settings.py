@@ -62,6 +62,42 @@ class AcquisitionSettings(BaseSettings):
     )
     sam_entity_api_url: str = "https://api.sam.gov/entity-information/v3/entities"
 
+    # --- SAM.gov attachments (downloaded by the pipeline, never at API request time) --
+    sam_gov_attachment_max_bytes: int = Field(
+        default=25 * 1024 * 1024, gt=0, description="Larger attachments are not downloaded."
+    )
+    sam_gov_attachment_timeout_s: float = Field(
+        default=60.0, gt=0, description="Wall-clock limit for one attachment download."
+    )
+    sam_gov_attachment_max_per_notice: int = Field(default=15, ge=0)
+    sam_gov_attachment_max_downloads_per_run: int = Field(
+        default=25,
+        ge=0,
+        description="Downloads per run across all notices. They may count against the SAM "
+        "API key's daily quota.",
+    )
+    sam_gov_attachment_max_pdf_pages: int = Field(default=500, gt=0)
+    sam_gov_attachment_max_text_chars: int = Field(
+        default=2_000_000, gt=0, description="An attachment with more text is not scanned."
+    )
+    sam_gov_attachment_store_chars: int = Field(
+        default=50_000,
+        ge=0,
+        description="Characters of each attachment's text kept in the opportunity's raw JSON.",
+    )
+    govcon_llm_max_chars: int = Field(
+        default=400_000,
+        gt=0,
+        description="Longest solicitation text sent for requirement extraction; a longer one "
+        "is cut and held for manual review.",
+    )
+    sba_size_table_max_age_days: int = Field(
+        default=180,
+        ge=0,
+        description="Hold small-business set-asides for review when the packaged SBA size "
+        "standards table was last confirmed current longer ago than this.",
+    )
+
     # --- ATS public job boards ----------------------------------------------
     greenhouse_boards: list[str] = Field(default_factory=list)
     lever_companies: list[str] = Field(default_factory=list)

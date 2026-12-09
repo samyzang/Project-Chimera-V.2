@@ -46,6 +46,10 @@ class Attachment(BaseModel):
 
     name: str
     text: str
+    url: str | None = Field(default=None, description="Download URL without credentials.")
+    content_type: str | None = None
+    size_bytes: int | None = None
+    sha256: str | None = None
 
 
 class RawOpportunity(BaseModel):
@@ -64,6 +68,16 @@ class RawOpportunity(BaseModel):
     naics: str | None = None
     set_aside: str | None = None
     attachments: list[Attachment] = Field(default_factory=list)
+    attachment_links: list[str] | None = Field(
+        default=None,
+        description="Attachment URLs the source lists. None: the source does not say which "
+        "attachments exist (the GovCon gate then cannot clear the notice); []: none.",
+    )
+    document_issues: list[str] = Field(
+        default_factory=list,
+        description="Every description or attachment that could not be fetched or parsed, "
+        "with the reason. The GovCon gate holds such notices for manual review.",
+    )
     raw: dict[str, Any] = Field(default_factory=dict)
 
     @property

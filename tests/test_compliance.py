@@ -15,6 +15,8 @@ from chimera.acquisition.sources import Attachment
 from chimera.core.errors import ComplianceViolationError
 
 TODAY = date(2026, 12, 9)
+# Verified size figures well under the $34M standard for NAICS 541511.
+SMALL = {"average_annual_receipts_usd": "2500000", "verified": True}
 
 
 def creds(**overrides: object) -> ComplianceCredentials:
@@ -98,7 +100,9 @@ def test_unknown_clearance_name_requires_exact_verified_record() -> None:
 def test_unverified_set_aside_is_rejected() -> None:
     assert not evaluate_eligibility(req(set_aside="8A"), creds(), today=TODAY).eligible
     assert evaluate_eligibility(
-        req(set_aside="SDVOSB"), creds(verified_set_asides=["sdvosb"]), today=TODAY
+        req(set_aside="SDVOSB"),
+        creds(verified_set_asides=["sdvosb"], size=SMALL),
+        today=TODAY,
     ).eligible
 
 
@@ -124,7 +128,8 @@ def test_every_failure_is_reported() -> None:
         creds(),
         today=TODAY,
     )
-    assert len(decision.reasons) == 3
+    # NAICS not registered, clearance, set-aside not verified, no size standard for 999999.
+    assert len(decision.reasons) == 4
 
 
 def test_ensure_eligible_raises() -> None:

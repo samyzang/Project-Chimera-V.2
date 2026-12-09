@@ -66,6 +66,35 @@ def _metadata_text(fields: dict[str, Any]) -> str:
     return "\n".join(f"{k}: {v}" for k, v in fields.items() if v not in (None, ""))
 
 
+def resource_links(record: dict[str, Any]) -> tuple[list[str] | None, list[str]]:
+    """Attachment URLs from a v2 record's ``resourceLinks``, and any problems reading them.
+
+    The API documents ``resourceLinks`` as "Direct URL to download attachments in the
+    opportunity", an array of strings, null when there are none
+    (https://open.gsa.gov/api/get-opportunities-public-api/). Objects with a ``link``,
+    ``url`` or ``href`` are also accepted. A record without the field returns
+    ``None`` (unknown), which the GovCon gate does not clear.
+    """
+    if "resourceLinks" not in record:
+        return None, []
+    raw = record["resourceLinks"]
+    if raw is None:
+        return [], []
+    if not isinstance(raw, list):
+        return [], ["resourceLinks has an unexpected shape; attachments not checked"]
+    links: list[str] = []
+    issues: list[str] = []
+    for entry in raw:
+        url = entry
+        if isinstance(entry, dict):
+            url = entry.get("link") or entry.get("url") or entry.get("href")
+        if isinstance(url, str) and url.startswith("http"):
+            links.append(url.strip())
+        else:
+            issues.append("an attachment link could not be read; attachments not all checked")
+    return links, issues
+
+
 class SamGovApiSource:
     """Incremental pull from the Get Opportunities v2 API."""
 
@@ -120,30 +149,44 @@ class SamGovApiSource:
             self.budget.limit,
         )
 
-    async def _description(self, url: str) -> str:
-        if not url.startswith("http") or not self.budget.take():
-            return ""
+    async def _description(self, url: str) -> tuple[str, str | None]:
+        """The description text, or ``("", reason)`` when it was not retrieved."""
+        if not self.budget.take():
+            return "", "description not retrieved: SAM.gov request budget used up"
         ensure_fetch_allowed(url)
         try:
             response = await self._client.get(url, params={"api_key": self._key.get_secret_value()})
             response.raise_for_status()
         except httpx.HTTPError as exc:
             logger.warning("SAM.gov description fetch failed: %s", type(exc).__name__)
-            return ""
+            return "", f"description not retrieved: {type(exc).__name__}"
         try:
             body = response.json()
-            return html_to_text(str(body.get("description", "")))
+            text = html_to_text(str(body.get("description", "")))
         except ValueError:
-            return html_to_text(response.text)
+            text = html_to_text(response.text)
+        return text, None
 
     async def _normalize(self, r: dict[str, Any]) -> RawOpportunity:
         notice_id = str(r["noticeId"])
+        # Per the API docs, "description" is a link that needs the API key appended.
         description = str(r.get("description") or "")
+        if description.lower() == "null":
+            description = ""
         body = ""
-        if self._fetch_descriptions and description.startswith("http"):
-            body = await self._description(description)
-        elif description and not description.startswith("http"):
+        issues: list[str] = []
+        if description.startswith("http"):
+            if self._fetch_descriptions:
+                body, issue = await self._description(description)
+                issues.extend([issue] if issue else [])
+            else:
+                issues.append(
+                    "description not retrieved (CHIMERA_SAM_GOV_FETCH_DESCRIPTIONS is off)"
+                )
+        elif description:
             body = html_to_text(description)
+        links, link_issues = resource_links(r)
+        issues.extend(link_issues)
         meta = _metadata_text(
             {
                 "Solicitation number": r.get("solicitationNumber"),
@@ -168,6 +211,8 @@ class SamGovApiSource:
             deadline=parse_datetime(r.get("responseDeadLine")),
             naics=(str(r["naicsCode"])[:6] if r.get("naicsCode") else None),
             set_aside=r.get("typeOfSetAside") or None,
+            attachment_links=links,
+            document_issues=issues,
             raw=r,
         )
 

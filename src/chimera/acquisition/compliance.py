@@ -9,15 +9,19 @@ enforces that.
 
 Checks, each producing a reason: SAM registration valid at the deadline, SAM
 registration active with no active exclusion, NAICS, personnel clearance,
-set-aside, certifications, a hard stop on any facility clearance (FCL) the LLC
-does not verifiably hold, and CMMC (DFARS 252.204-7021) / SPRS. A Level 2
-(C3PAO) requirement, CUI markings and AI clauses are flagged for a human
-instead of being passed or discarded silently.
+set-aside, SBA size under the NAICS size standard for small-business set-asides
+(:mod:`chimera.acquisition.size_standards`), certifications, a hard stop on any
+facility clearance (FCL) the LLC does not verifiably hold, and CMMC (DFARS
+252.204-7021) / SPRS. A Level 2 (C3PAO) requirement, CUI markings, AI clauses,
+negated set-aside language and any description or attachment that could not be
+fetched or parsed are flagged for a human instead of being passed or discarded
+silently.
 """
 
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import date, timedelta
 from enum import IntEnum
 from typing import Any, Final
@@ -26,6 +30,13 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chimera.acquisition.govcon_scan import TextScanResult
+from chimera.acquisition.size_standards import (
+    DEFAULT_TABLE_MAX_AGE_DAYS,
+    SIZE_KEY,
+    SizeFigures,
+    SizeStandardTable,
+    check_size,
+)
 from chimera.core.errors import ComplianceViolationError
 from chimera.core.llm import StructuredLLM
 from chimera.core.prompts import PromptLoader, get_prompt_loader
@@ -114,6 +125,11 @@ class ComplianceCredentials(BaseModel):
         default=None,
         description="Registration and exclusion check; None means unverified (fails closed).",
     )
+    size: SizeFigures | None = Field(
+        default=None,
+        description="Average annual receipts / employees under 13 CFR 121.104/106; None "
+        "means unverified, which blocks small-business set-asides.",
+    )
 
     @field_validator("credentials", mode="before")
     @classmethod
@@ -135,6 +151,13 @@ class ComplianceCredentials(BaseModel):
                 sam_status = SamEntityStatus.model_validate(raw_status)
             except ValidationError:
                 sam_status = None  # a malformed record counts as unverified
+        raw_size = clearances.pop(SIZE_KEY, None)
+        size = None
+        if isinstance(raw_size, dict):
+            try:
+                size = SizeFigures.model_validate(raw_size)
+            except ValidationError:
+                size = None  # a malformed record counts as unverified
         return cls(
             entity_name=profile.entity_name,
             uei=profile.uei,
@@ -144,6 +167,7 @@ class ComplianceCredentials(BaseModel):
             credentials=clearances,
             verified_set_asides=frozenset(profile.verified_set_asides),
             sam_status=sam_status,
+            size=size,
         )
 
     def highest_clearance_on(self, day: date) -> ClearanceLevel | None:
@@ -332,6 +356,22 @@ def _check_cmmc(
     return False
 
 
+def _check_clearance(
+    clearance: str, credentials: ComplianceCredentials, check_day: date, reasons: list[str]
+) -> None:
+    needed = parse_clearance(clearance)
+    if needed is None:
+        record = credentials.credentials.get(_normalize(clearance))
+        if record is None or not record.is_valid_on(check_day):
+            reasons.append(f"clearance '{clearance}' is not verified")
+        return
+    held = credentials.highest_clearance_on(check_day)
+    if held is None or held < needed:
+        reason = f"requires {needed.name} clearance; verified: {held.name if held else 'none'}"
+        if reason not in reasons:
+            reasons.append(reason)
+
+
 def evaluate_eligibility(
     requirements: SolicitationRequirements,
     credentials: ComplianceCredentials,
@@ -339,6 +379,9 @@ def evaluate_eligibility(
     today: date,
     scan: TextScanResult | None = None,
     exclusion_max_age_days: int = DEFAULT_EXCLUSION_MAX_AGE_DAYS,
+    unchecked_documents: Sequence[str] = (),
+    size_table: SizeStandardTable | None = None,
+    size_table_max_age_days: int = DEFAULT_TABLE_MAX_AGE_DAYS,
 ) -> ComplianceDecision:
     """Check every requirement against verified credentials. Fails closed.
 
@@ -349,6 +392,12 @@ def evaluate_eligibility(
         scan: Deterministic text scan of the solicitation. Its findings add to
             ``requirements``; CUI markings quarantine; AI-clause hits become flags.
         exclusion_max_age_days: Oldest acceptable SAM status/exclusion check.
+        unchecked_documents: Descriptions or attachments that could not be fetched or
+            parsed, each with its reason. Any entry holds an otherwise eligible
+            solicitation for manual review: requirements may hide in what was not read.
+        size_table: SBA size standards; defaults to the packaged table.
+        size_table_max_age_days: Hold small-business set-asides for review when the
+            size table was last confirmed current longer ago than this.
 
     Returns:
         A decision listing every reason the LLC is ineligible, if any.
@@ -359,6 +408,7 @@ def evaluate_eligibility(
         requirements = _merge_scan(requirements, scan)
     reasons: list[str] = []
     flags: list[str] = []
+    manual_size = False
     # Credentials must still be valid when the response is due, not just today.
     check_day = max(today, requirements.response_deadline or today)
 
@@ -374,23 +424,28 @@ def evaluate_eligibility(
     if requirements.naics_code and requirements.naics_code not in credentials.naics_codes:
         reasons.append(f"NAICS {requirements.naics_code} is not registered for the LLC")
 
-    if requirements.required_clearance:
-        needed = parse_clearance(requirements.required_clearance)
-        if needed is None:
-            record = credentials.credentials.get(_normalize(requirements.required_clearance))
-            if record is None or not record.is_valid_on(check_day):
-                reasons.append(f"clearance '{requirements.required_clearance}' is not verified")
-        else:
-            held = credentials.highest_clearance_on(check_day)
-            if held is None or held < needed:
-                reasons.append(
-                    f"requires {needed.name} clearance; verified: {held.name if held else 'none'}"
-                )
+    clearances = [requirements.required_clearance]
+    if scan is not None and scan.personnel_clearance:
+        clearances.append(scan.personnel_clearance)
+    for clearance in dict.fromkeys(c for c in clearances if c):
+        _check_clearance(clearance, credentials, check_day, reasons)
 
-    if requirements.set_aside and _normalize(requirements.set_aside) not in (
-        credentials.verified_set_asides
-    ):
-        reasons.append(f"set-aside '{requirements.set_aside}' is not verified for the LLC")
+    set_asides = [requirements.set_aside, *(scan.set_asides if scan is not None else [])]
+    for set_aside in dict.fromkeys(s for s in set_asides if s):
+        program = _normalize(set_aside)
+        if program not in credentials.verified_set_asides:
+            reasons.append(f"set-aside '{set_aside}' is not verified for the LLC")
+        size = check_size(
+            program=program,
+            naics=requirements.naics_code,
+            figures=credentials.size,
+            on=today,
+            table=size_table,
+            table_max_age_days=size_table_max_age_days,
+        )
+        reasons.extend(r for r in size.reasons if r not in reasons)
+        flags.extend(f for f in size.flags if f not in flags)
+        manual_size = manual_size or size.manual_review
 
     for cert in requirements.required_certifications:
         key = _normalize(cert)
@@ -411,6 +466,12 @@ def evaluate_eligibility(
                 "material feature and government data would enter an LLM"
             )
         flags.extend(f"generative-AI restriction: {s}" for s in scan.genai_restrictions)
+        flags.extend(f"set-aside language to confirm: '{s}'" for s in scan.ambiguous_set_asides)
+
+    flags.extend(f"not checked: {d}" for d in unchecked_documents)
+    # What was not read can only add requirements: hold an otherwise clean result.
+    held = bool(unchecked_documents) or bool(scan is not None and scan.ambiguous_set_asides)
+    manual = manual or ((held or manual_size) and not reasons)
 
     return ComplianceDecision(
         solicitation_id=requirements.solicitation_id,

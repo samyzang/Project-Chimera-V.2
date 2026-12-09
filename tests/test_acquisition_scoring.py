@@ -29,6 +29,7 @@ from chimera.acquisition.settings import FitWeights
 from chimera.acquisition.thresholds import (
     micro_purchase_threshold,
     simplified_acquisition_threshold,
+    thresholds_on,
 )
 from chimera.core.enums import EmploymentType
 from chimera.core.policy import EngagementPolicy
@@ -91,6 +92,27 @@ def test_thresholds_are_effective_dated(day: date, mpt: str, sat: str) -> None:
 def test_thresholds_before_the_table_raise() -> None:
     with pytest.raises(ValueError):
         micro_purchase_threshold(date(2010, 1, 1))
+
+
+@pytest.mark.parametrize(
+    ("day", "mpt", "sat"),
+    [
+        (date(2017, 12, 11), None, None),  # before the NDAA FY2018 values
+        (date(2017, 12, 12), "10000", "250000"),
+        (date(2025, 9, 30), "10000", "250000"),
+        (date(2025, 10, 1), "15000", "350000"),  # FAC 2025-06
+        (date(2030, 9, 30), "15000", "350000"),
+        (date(2030, 10, 1), None, None),  # next adjustment: not verified, fails closed
+    ],
+)
+def test_thresholds_selected_by_solicitation_date(
+    day: date, mpt: str | None, sat: str | None
+) -> None:
+    if mpt is None or sat is None:
+        with pytest.raises(ValueError):
+            thresholds_on(day)
+        return
+    assert thresholds_on(day) == (Decimal(mpt), Decimal(sat))
 
 
 # --- language --------------------------------------------------------------------
