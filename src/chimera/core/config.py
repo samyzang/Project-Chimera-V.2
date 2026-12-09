@@ -97,6 +97,10 @@ class Settings(BaseSettings):
 
     # --- Paths ---------------------------------------------------------------
     prompts_dir: Path = PROJECT_ROOT / "prompts"
+    ui_dist_dir: Path = Field(
+        default=PROJECT_ROOT / "frontend" / "dist",
+        description="Built dashboard (npm run build). Served at /ui when it holds index.html.",
+    )
 
     @field_validator("database_url")
     @classmethod
