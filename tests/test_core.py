@@ -252,5 +252,16 @@ async def test_memory_retain_goes_to_workload_bank() -> None:
     fake = FakeHindsight()
     memory = SwarmMemory(Settings(), client=fake)  # type: ignore[arg-type]
     p = policy()
-    await memory.record_correction(p, task_id=uuid.uuid4(), draft="a", corrected="b")
-    assert fake.retained[0][0] == bank_id_for(p.workload_id)
+    await memory.record_lesson(p, lesson_key="k", content="Lesson: say hello.", support=3)
+    assert fake.retained == [(bank_id_for(p.workload_id), "Lesson: say hello.")]
+
+
+async def test_memory_lesson_retain_is_policy_checked() -> None:
+    fake = FakeHindsight()
+    memory = SwarmMemory(Settings(), client=fake)  # type: ignore[arg-type]
+    with pytest.raises(DataPolicyError):
+        await memory.record_lesson(
+            policy(ai_use_policy=AIUsePolicy.UNKNOWN), lesson_key="k", content="x", support=3
+        )
+    assert fake.retained == []
+    assert not hasattr(memory, "record_correction")  # single corrections are never retained

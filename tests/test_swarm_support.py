@@ -131,15 +131,15 @@ class FakeMemory:
     def __init__(self, *, lessons: list[str] | None = None, fail: bool = False) -> None:
         self.lessons = lessons or []
         self.fail = fail
-        self.corrections: list[dict[str, Any]] = []
+        self.retained: list[dict[str, Any]] = []
 
     async def recall_guidance(self, policy: EngagementPolicy, query: str, **_: Any) -> list[str]:
         return list(self.lessons)
 
-    async def record_correction(self, policy: EngagementPolicy, **kwargs: Any) -> None:
+    async def record_lesson(self, policy: EngagementPolicy, **kwargs: Any) -> None:
         if self.fail:
             raise DataPolicyError("hindsight route not allowed for this engagement")
-        self.corrections.append(kwargs)
+        self.retained.append(kwargs)
 
 
 def allowed_policy(**overrides: Any) -> EngagementPolicy:

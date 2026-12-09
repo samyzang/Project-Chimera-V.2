@@ -494,3 +494,41 @@ class UserActivity(Base):
     received_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class LessonCandidate(TimestampMixin, Base):
+    """One reviewer correction, kept as evidence for a lesson. A candidate is not memory.
+
+    A correction is split into normalised changes (and the reviewer's note), each
+    with a ``lesson_key``. A lesson is retained in Hindsight only once enough
+    candidates with the same key come from distinct origin tasks (a task and its
+    clarification re-runs count once); ``promoted_at`` records when that happened.
+    """
+
+    __tablename__ = "lesson_candidates"
+    __table_args__ = (
+        # One vote per origin task; its leading columns also index lookups by key.
+        UniqueConstraint("workload_id", "lesson_key", "origin_task_id"),
+        CheckConstraint("kind IN ('edit', 'note')", name="lesson_kind"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workload_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workload_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("task_queue.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    origin_task_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=False,
+        doc="The task the inbound item first ran as; independence is counted on this.",
+    )
+    lesson_key: Mapped[str] = mapped_column(
+        String(64), nullable=False, doc="sha256 of the normalised change or note."
+    )
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    removed: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    added: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    task_type: Mapped[str | None] = mapped_column(String(64))
+    promoted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

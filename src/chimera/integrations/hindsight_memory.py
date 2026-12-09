@@ -58,31 +58,25 @@ class SwarmMemory:
                 raise ExternalToolError(f"hindsight: could not create bank {bank}: {exc}") from exc
         return bank
 
-    async def record_correction(
-        self,
-        policy: EngagementPolicy,
-        *,
-        task_id: uuid.UUID,
-        draft: str,
-        corrected: str,
-        note: str | None = None,
+    async def record_lesson(
+        self, policy: EngagementPolicy, *, lesson_key: str, content: str, support: int
     ) -> None:
-        """Store how a human changed a draft so future runs can apply the lesson.
+        """Store a lesson that enough independent reviewer corrections agree on.
+
+        Single corrections are never retained: see :mod:`chimera.execution_env.lessons`.
+        Each lesson is one document (``lesson-<key>``), replaced if it is retained again.
 
         Raises:
             DataPolicyError: The engagement's policy forbids Hindsight's LLM route.
         """
-        content = (
-            f"Draft produced by the swarm:\n{draft}\n\n"
-            f"Version approved by the human:\n{corrected}"
-            + (f"\n\nReviewer note: {note}" if note else "")
-        )
         await self._retain(
             policy,
             content,
-            context="hitl_correction",
-            document_id=f"task-{task_id}",
-            tags=["hitl_correction"],
+            context="hitl_lesson",
+            document_id=f"lesson-{lesson_key}",
+            tags=["hitl_lesson"],
+            metadata={"support": str(support)},
+            update_mode="replace",
         )
 
     async def record_outcome(self, policy: EngagementPolicy, *, summary: str) -> None:
