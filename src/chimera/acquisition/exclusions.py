@@ -28,7 +28,14 @@ class ExclusionLookup(Protocol):
 
 
 class SamEntityLookup:
-    """SAM.gov Entity Management API (public data). Costs one request of the quota."""
+    """SAM.gov Entity Management API (public data). Costs one request of the quota.
+
+    Field names checked against https://open.gsa.gov/api/entity-api/ (v3):
+    ``entityData[].entityRegistration.registrationStatus`` ("Active" for an active
+    registration) and ``entityRegistration.exclusionStatusFlag`` (v3 returns "Y" for
+    debarred, "N" for not debarred; v1/v2 returned "D" or null). Query parameters
+    ``ueiSAM`` and ``includeSections=entityRegistration`` are from the same page.
+    """
 
     def __init__(
         self,
@@ -66,7 +73,8 @@ class SamEntityLookup:
         flag = str(registration.get("exclusionStatusFlag") or "").upper()
         return SamEntityStatus(
             registration_active=str(registration.get("registrationStatus", "")).lower() == "active",
-            active_exclusion=flag != "N",  # anything but an explicit "N" fails closed
+            # v3 documents Y/N; anything but an explicit "N" fails closed.
+            active_exclusion=flag != "N",
             checked_on=today,
             source="sam",
         )
