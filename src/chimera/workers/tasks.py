@@ -17,10 +17,12 @@ EXECUTE_APPROVED_TASK = "chimera.execution.execute_approved"
 
 @celery_app.task(name=EXECUTE_APPROVED_TASK)  # type: ignore[untyped-decorator]
 def execute_approved_task(task_id: str) -> dict[str, str]:
-    """Deliver a human-approved task that has no swarm approval to resume.
+    """Record approval of a task that no swarm run is waiting on.
 
-    Used by the legacy ``POST /approve/{task_id}`` path. Tasks approved through
-    an ``Approval`` row are delivered by the swarm run when it resumes.
+    Used by ``POST /approve/{task_id}`` when the task has no pending ``Approval``
+    (for example it was never run by a swarm). There is no delivery step to
+    resume, so nothing is sent: the task stays APPROVED, not EXECUTED, and the
+    user delivers it themselves. Swarm tasks are delivered by the run itself.
     """
-    logger.info("execution requested for approved task %s", task_id)
-    return {"task_id": task_id, "status": "not_implemented"}
+    logger.info("task %s approved with no swarm delivery step; nothing sent", task_id)
+    return {"task_id": task_id, "status": "approved_not_delivered"}
