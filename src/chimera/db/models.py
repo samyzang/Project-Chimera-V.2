@@ -27,11 +27,22 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID, ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from chimera.core.db import Base, TimestampMixin
-from chimera.core.enums import ApplicationStatus, EmploymentType, TaskStatus, WorkloadStatus
+from chimera.core.enums import (
+    AIUsePolicy,
+    ApplicationStatus,
+    ApprovalStatus,
+    DataClass,
+    DisclosureKind,
+    EmploymentType,
+    OpportunityStatus,
+    PayBasis,
+    TaskStatus,
+    WorkloadStatus,
+)
 
 
 def _pg_enum(enum_cls: type[Any], name: str) -> Enum:
@@ -92,6 +103,14 @@ class WorkloadProfile(TimestampMixin, Base):
             "employment_type <> 'GOVCON' OR llc_profile_id IS NOT NULL",
             name="govcon_requires_llc",
         ),
+        CheckConstraint(
+            "employment_type <> 'GOVCON' OR data_class <> 'PUBLIC'",
+            name="govcon_data_is_fci_or_cui",
+        ),
+        CheckConstraint(
+            "data_class <> 'CUI' OR NOT allow_cloud_llm",
+            name="cui_never_on_commercial_llm",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -128,6 +147,45 @@ class WorkloadProfile(TimestampMixin, Base):
         "engagement's confidentiality terms permit it; always off for CUI.",
     )
     source_url: Mapped[str | None] = mapped_column(Text)
+
+    # --- Engagement policy profile (legal guardrails) -----------------------
+    data_class: Mapped[DataClass] = mapped_column(
+        _pg_enum(DataClass, "data_class"), nullable=False, default=DataClass.PUBLIC
+    )
+    pay_basis: Mapped[PayBasis] = mapped_column(
+        _pg_enum(PayBasis, "pay_basis"), nullable=False, default=PayBasis.SALARIED
+    )
+    government_funded: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, doc="Paid with public funds (FCA exposure)."
+    )
+    exclusivity_clause: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, doc="Contract forbids or limits outside work."
+    )
+    disclosure_required: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, doc="Outside work must be disclosed."
+    )
+    ai_use_policy: Mapped[AIUsePolicy] = mapped_column(
+        _pg_enum(AIUsePolicy, "ai_use_policy"), nullable=False, default=AIUsePolicy.UNKNOWN
+    )
+    approved_ai_tools: Mapped[list[str]] = mapped_column(
+        ARRAY(String(64)), nullable=False, server_default="{}"
+    )
+    jurisdiction: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="US", doc="ISO country, optionally -region (US-CA)."
+    )
+    expected_weekly_hours: Mapped[float | None] = mapped_column(Float)
+    competitors: Mapped[list[str]] = mapped_column(
+        ARRAY(String(255)),
+        nullable=False,
+        server_default="{}",
+        doc="Organisations this engagement competes with, for conflict checks.",
+    )
+    retirement_deferral_ytd: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+        default=Decimal("0"),
+        doc="Elective 401(k)/403(b) deferrals this year through this employer (402(g)).",
+    )
     llc_profile_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("llc_compliance_profiles.id", ondelete="RESTRICT")
     )
@@ -140,6 +198,12 @@ class WorkloadProfile(TimestampMixin, Base):
         back_populates="workload", cascade="all, delete-orphan"
     )
     tasks: Mapped[list[TaskQueue]] = relationship(
+        back_populates="workload", cascade="all, delete-orphan"
+    )
+    time_entries: Mapped[list[TimeEntry]] = relationship(
+        back_populates="workload", cascade="all, delete-orphan"
+    )
+    disclosures: Mapped[list[DisclosureRecord]] = relationship(
         back_populates="workload", cascade="all, delete-orphan"
     )
 
@@ -187,6 +251,16 @@ class SwarmConfig(TimestampMixin, Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     langgraph_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    template_id: Mapped[str | None] = mapped_column(
+        String(64), doc="Vetted template the blueprint came from; NULL for free-form."
+    )
+    template_version: Mapped[int | None] = mapped_column(Integer)
+    blueprint_approved: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        doc="Human approved this blueprint. Free-form blueprints cannot run until then.",
+    )
     tools_config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
 
     workload: Mapped[WorkloadProfile] = relationship(back_populates="swarm_configs")
@@ -228,5 +302,146 @@ class TaskQueue(TimestampMixin, Base):
     human_minutes_spent: Mapped[float] = mapped_column(
         Float, nullable=False, default=0.0, doc="Review time, used for Automation ROI."
     )
+    task_type: Mapped[str | None] = mapped_column(
+        String(64), index=True, doc="Category used for per-type confidence calibration."
+    )
+    thread_id: Mapped[str | None] = mapped_column(
+        String(255), doc="LangGraph thread (checkpoint) this task runs on."
+    )
+    calibration_features: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB, doc="Signals behind confidence_score (self-report, agreement, verifier...)."
+    )
+    material_edit: Mapped[bool | None] = mapped_column(
+        Boolean, doc="Set at review: did the human materially change the draft?"
+    )
 
     workload: Mapped[WorkloadProfile] = relationship(back_populates="tasks")
+    approvals: Mapped[list[Approval]] = relationship(
+        back_populates="task", cascade="all, delete-orphan"
+    )
+
+
+class Approval(TimestampMixin, Base):
+    """One human decision point: a LangGraph ``interrupt`` awaiting the user."""
+
+    __tablename__ = "approvals"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("task_queue.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    thread_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    interrupt_id: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    node_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[ApprovalStatus] = mapped_column(
+        _pg_enum(ApprovalStatus, "approval_status"),
+        nullable=False,
+        default=ApprovalStatus.PENDING,
+        index=True,
+    )
+    payload: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, doc="What the human is shown: draft, recipient, action."
+    )
+    decision: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    task: Mapped[TaskQueue] = relationship(back_populates="approvals")
+
+
+class TimeEntry(TimestampMixin, Base):
+    """A block of time worked on one engagement.
+
+    Billable entries (hourly, T&M or government-funded engagements) may never
+    overlap one another across *any* engagements: PostgreSQL rejects the insert.
+    Certifying the same hour to two payers is the conduct behind the wire-fraud
+    and False Claims Act cases in the research report.
+    """
+
+    __tablename__ = "time_entries"
+    __table_args__ = (
+        CheckConstraint("ended_at > started_at", name="positive_duration"),
+        ExcludeConstraint(
+            (text("tstzrange(started_at, ended_at, '[)')"), "&&"),
+            name="no_overlapping_billable_time",
+            using="gist",
+            where=text("billable"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workload_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workload_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    billable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    certified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, doc="Reported to the payer on a timesheet."
+    )
+    description: Mapped[str | None] = mapped_column(Text)
+
+    workload: Mapped[WorkloadProfile] = relationship(back_populates="time_entries")
+
+
+class DisclosureRecord(TimestampMixin, Base):
+    """Evidence that outside work, AI use or a conflict was disclosed."""
+
+    __tablename__ = "disclosure_records"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workload_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workload_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind: Mapped[DisclosureKind] = mapped_column(
+        _pg_enum(DisclosureKind, "disclosure_kind"), nullable=False
+    )
+    disclosed_to: Mapped[str] = mapped_column(String(255), nullable=False)
+    disclosed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    acknowledged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    workload: Mapped[WorkloadProfile] = relationship(back_populates="disclosures")
+
+
+class Opportunity(TimestampMixin, Base):
+    """A sourced job posting or solicitation (Module 1 output)."""
+
+    __tablename__ = "opportunities"
+    __table_args__ = (
+        UniqueConstraint("source", "external_id", name="source_external_id"),
+        CheckConstraint("fit_score IS NULL OR fit_score BETWEEN 0 AND 100", name="fit_score_range"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    source: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    external_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    url: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    organization: Mapped[str | None] = mapped_column(String(255))
+    employment_type: Mapped[EmploymentType] = mapped_column(
+        _pg_enum(EmploymentType, "employment_type"), nullable=False
+    )
+    status: Mapped[OpportunityStatus] = mapped_column(
+        _pg_enum(OpportunityStatus, "opportunity_status"),
+        nullable=False,
+        default=OpportunityStatus.NEW,
+        index=True,
+    )
+    language: Mapped[str] = mapped_column(String(16), nullable=False, default="en")
+    original_text: Mapped[str] = mapped_column(Text, nullable=False)
+    translated_text: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(String(255))
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    response_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    naics_code: Mapped[str | None] = mapped_column(String(6))
+    set_aside: Mapped[str | None] = mapped_column(String(32))
+    fit_score: Mapped[float | None] = mapped_column(Float, index=True)
+    score_breakdown: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    compliance_decision: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    discard_reason: Mapped[str | None] = mapped_column(Text)
+    raw: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    workload_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workload_profiles.id", ondelete="SET NULL"),
+        doc="Set when the opportunity is won and becomes a workload.",
+    )

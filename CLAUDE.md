@@ -14,5 +14,7 @@
   - GovCon gate fails closed (`acquisition/compliance.py`).
   - Every `SwarmBlueprint` path to END passes a `human_approval` node.
   - DB check constraints: submission needs user verification; execution needs approval.
-  - `require_cloud_llm_allowed` before sending workload data to a cloud LLM.
+  - `require_llm_route_allowed` (or `policy=` on `StructuredLLM.generate`) before any workload
+    data reaches a model, including Hindsight retains. It fails closed on an UNKNOWN AI policy.
+  - Billable hours on HOURLY/T&M/government-funded engagements never overlap (`time_entries`).
 - No secrets in code or blueprints; settings come from `.env` via pydantic-settings.

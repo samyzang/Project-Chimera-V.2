@@ -5,8 +5,10 @@ tests can inject a fake and a local model can be added later. The default
 implementation calls Claude through the official Anthropic SDK and returns
 validated Pydantic objects using structured outputs.
 
-Data policy: a workload's data reaches a cloud LLM only if the workload allows
-it (see :func:`require_cloud_llm_allowed`).
+Data policy: callers pass the :class:`~chimera.core.policy.EngagementPolicy` of
+the workload whose data is in the prompt; the client refuses the call if that
+policy does not allow its route. ``policy=None`` is only for data that belongs
+to no engagement (public postings, the user's own vault).
 """
 
 from __future__ import annotations
@@ -18,8 +20,8 @@ from anthropic.types.beta import BetaOutputConfigParam
 from pydantic import BaseModel
 
 from chimera.core.config import Settings
-from chimera.core.enums import EmploymentType
-from chimera.core.errors import DataPolicyError, LLMError, LLMRefusalError
+from chimera.core.errors import LLMError, LLMRefusalError
+from chimera.core.policy import EngagementPolicy, LLMRoute, require_llm_route_allowed
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -29,10 +31,21 @@ _FALLBACK_BETA = "server-side-fallback-2026-07-01"
 class StructuredLLM(Protocol):
     """Anything that turns a prompt into a validated Pydantic object."""
 
-    async def generate(self, *, system: str, user: str, schema: type[T]) -> T:
+    async def generate(
+        self,
+        *,
+        system: str,
+        user: str,
+        schema: type[T],
+        policy: EngagementPolicy | None = None,
+    ) -> T:
         """Return ``schema`` populated by the model.
 
+        Args:
+            policy: Policy of the engagement whose data is in the prompt, if any.
+
         Raises:
+            DataPolicyError: The engagement's policy forbids this model route.
             LLMRefusalError: The model declined the request.
             LLMError: The call failed or produced unusable output.
         """
@@ -46,6 +59,9 @@ class AnthropicLLM:
     with ``effort``. Server-side refusal fallbacks are enabled unless disabled
     in settings.
     """
+
+    route = LLMRoute.COMMERCIAL
+    tool_name = "anthropic"
 
     def __init__(self, settings: Settings, client: anthropic.AsyncAnthropic | None = None) -> None:
         if client is None:
@@ -61,7 +77,16 @@ class AnthropicLLM:
         self._max_tokens = settings.llm_max_tokens
         self._fallbacks = settings.llm_refusal_fallbacks
 
-    async def generate(self, *, system: str, user: str, schema: type[T]) -> T:
+    async def generate(
+        self,
+        *,
+        system: str,
+        user: str,
+        schema: type[T],
+        policy: EngagementPolicy | None = None,
+    ) -> T:
+        if policy is not None:
+            require_llm_route_allowed(policy, self.route, tool=self.tool_name)
         extra: dict[str, object] = {}
         if self._fallbacks:
             extra = {"betas": [_FALLBACK_BETA], "fallbacks": "default"}
@@ -90,21 +115,3 @@ class AnthropicLLM:
         if parsed is None:
             raise LLMError("model returned no structured output")
         return parsed
-
-
-def require_cloud_llm_allowed(*, allow_cloud_llm: bool, employment_type: EmploymentType) -> None:
-    """Refuse to send a workload's data to a cloud LLM unless its policy allows it.
-
-    GOVCON workloads may hold Controlled Unclassified Information, which must not
-    go to a commercial endpoint that is not authorized for CUI, so they are
-    refused regardless of the flag until an authorized endpoint is configured.
-
-    Raises:
-        DataPolicyError: If the data must stay local.
-    """
-    if employment_type is EmploymentType.GOVCON:
-        raise DataPolicyError(
-            "GOVCON workload data may contain CUI; configure an authorized endpoint first"
-        )
-    if not allow_cloud_llm:
-        raise DataPolicyError("workload does not permit sending its data to a cloud LLM")

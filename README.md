@@ -22,7 +22,7 @@ The five modules are built on top of it in the order listed under [Roadmap](#roa
  [2] Application ── tailored drafts from your vault → assisted form fill → you submit
         │ (workload secured)
         ▼
- [3] Swarm Architect ── Meta-Agent (managed by ruflo) → validated SwarmBlueprint → LangGraph
+ [3] Swarm Architect ── template or Meta-Agent → validated SwarmBlueprint → LangGraph
         │
         ▼
  [4] Execution Env ── per-workload Docker workspace, inbound Slack/Gmail/Jira, work loop
@@ -42,7 +42,7 @@ The five modules are built on top of it in the order listed under [Roadmap](#roa
 | `chimera.swarm_architect` | Module 3: Meta-Agent, `SwarmBlueprint`, LangGraph compiler |
 | `chimera.execution_env` | Module 4: workspaces, interceptors, output metrics, work loop |
 | `chimera.api` | Module 5: FastAPI HITL Command Center |
-| `chimera.integrations` | Hindsight memory and ruflo lifecycle adapters |
+| `chimera.integrations` | Hindsight memory adapter (policy-checked retains) |
 | `chimera.workers` | Celery app and background jobs |
 | `prompts/` | Every LLM prompt, as Markdown templates |
 
@@ -57,8 +57,14 @@ The five modules are built on top of it in the order listed under [Roadmap](#roa
   clearance level, set-aside, certifications, SAM registration valid at the deadline)
   is covered by a *verified* entry in `LLCComplianceProfile`. Unclear requirements are
   discarded too.
-- **Data stays where the engagement allows.** Workloads default to `allow_cloud_llm =
-  false`; GOVCON data (potential CUI) is never sent to a cloud LLM.
+- **Data stays where the engagement allows.** Each workload has a policy profile
+  (data class PUBLIC/FCI/CUI, AI-use policy, approved tools, `allow_cloud_llm`). Every
+  model call, including Hindsight's fact extraction, is checked against it and fails
+  closed: an unknown AI-use policy sends nothing anywhere, and CUI only goes to a
+  GovCloud or local model.
+- **Honest time.** Billable hours on hourly, T&M or government-funded engagements can
+  never overlap (a PostgreSQL exclusion constraint), and disclosures to employers and
+  clients are logged.
 - **Tenant isolation.** Each workload has its own Hindsight memory bank and (Module 4)
   its own container workspace.
 - **Applications use only your verified history** from the local vault.
@@ -67,8 +73,8 @@ The five modules are built on top of it in the order listed under [Roadmap](#roa
 
 ## Running it
 
-Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), PostgreSQL 16, Redis 7,
-Node.js 20+ (for ruflo). Docker runs all of these for you.
+Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 (with `btree_gist`),
+Redis 7. Docker runs all of these for you.
 
 ### With Docker (everything)
 
@@ -135,7 +141,8 @@ and are skipped if it is unreachable.
 ## Roadmap
 
 1. **Module 3 core:** Meta-Agent producing `SwarmBlueprint`s, blueprint → LangGraph
-   compiler, ruflo lifecycle, Hindsight recall of past corrections.
+   compiler with Postgres checkpointing and typed interrupts, Hindsight recall of
+   past corrections.
 2. **Module 4:** per-workload Docker workspaces (CUI profile for GOVCON), Slack/Gmail/Jira
    interceptors, the confidence-gated work loop, output metrics, calendar-driven presence.
 3. **Module 1:** SAM.gov adapter, other official sources, language detection and

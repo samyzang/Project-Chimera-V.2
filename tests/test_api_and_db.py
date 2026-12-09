@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from chimera.core.enums import (
     ApplicationStatus,
+    DataClass,
     EmploymentType,
     TaskStatus,
     WorkloadStatus,
@@ -22,6 +23,7 @@ from chimera.db.models import (
     LLCComplianceProfile,
     SwarmConfig,
     TaskQueue,
+    TimeEntry,
     WorkloadProfile,
 )
 
@@ -142,9 +144,86 @@ async def test_recompile_queues_job(
 
 async def test_govcon_workload_requires_llc(session: AsyncSession) -> None:
     session.add(
-        WorkloadProfile(company="Agency", role="Data", employment_type=EmploymentType.GOVCON)
+        WorkloadProfile(
+            company="Agency",
+            role="Data",
+            employment_type=EmploymentType.GOVCON,
+            data_class=DataClass.FCI,
+        )
     )
     with pytest.raises(IntegrityError, match="govcon_requires_llc"):
+        await session.commit()
+
+
+async def test_govcon_data_is_never_public(session: AsyncSession) -> None:
+    llc = LLCComplianceProfile(
+        entity_name="Acme LLC",
+        uei="ABCDEFGHJKLM",
+        cage_code="1A2B3",
+        sam_expiration_date=date(2027, 6, 1),
+    )
+    session.add(llc)
+    await session.commit()
+    session.add(
+        WorkloadProfile(
+            company="Agency",
+            role="Data",
+            employment_type=EmploymentType.GOVCON,
+            llc_profile_id=llc.id,
+        )
+    )
+    with pytest.raises(IntegrityError, match="govcon_data_is_fci_or_cui"):
+        await session.commit()
+
+
+async def test_cui_never_allowed_on_cloud_llm(session: AsyncSession) -> None:
+    session.add(
+        WorkloadProfile(
+            company="Acme",
+            role="QA",
+            employment_type=EmploymentType.CONTRACT,
+            data_class=DataClass.CUI,
+            allow_cloud_llm=True,
+        )
+    )
+    with pytest.raises(IntegrityError, match="cui_never_on_commercial_llm"):
+        await session.commit()
+
+
+async def test_billable_time_never_overlaps(session: AsyncSession) -> None:
+    a = (await make_workload(session)).id
+    b = (await make_workload(session, company="Beta")).id
+    start = datetime(2026, 12, 1, 9, tzinfo=UTC)
+    session.add(
+        TimeEntry(
+            workload_id=a, started_at=start, ended_at=start + timedelta(hours=2), billable=True
+        )
+    )
+    # Non-billable time may overlap; it is not certified to anyone.
+    session.add(
+        TimeEntry(
+            workload_id=b, started_at=start, ended_at=start + timedelta(hours=1), billable=False
+        )
+    )
+    # Back-to-back billable blocks are fine ([) ranges).
+    session.add(
+        TimeEntry(
+            workload_id=b,
+            started_at=start + timedelta(hours=2),
+            ended_at=start + timedelta(hours=3),
+            billable=True,
+        )
+    )
+    await session.commit()
+    session.add(
+        TimeEntry(
+            workload_id=b,
+            started_at=start + timedelta(hours=1),
+            ended_at=start + timedelta(hours=2, minutes=30),
+            billable=True,
+        )
+    )
+    with pytest.raises(IntegrityError, match="no_overlapping_billable_time"):
         await session.commit()
 
 

@@ -2,16 +2,24 @@
 
 from chimera.db.models import (
     ApplicationLog,
+    Approval,
+    DisclosureRecord,
     LLCComplianceProfile,
+    Opportunity,
     SwarmConfig,
     TaskQueue,
+    TimeEntry,
     WorkloadProfile,
 )
 
 __all__ = [
     "ApplicationLog",
+    "Approval",
+    "DisclosureRecord",
     "LLCComplianceProfile",
+    "Opportunity",
     "SwarmConfig",
     "TaskQueue",
+    "TimeEntry",
     "WorkloadProfile",
 ]

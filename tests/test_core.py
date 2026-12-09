@@ -1,5 +1,6 @@
-"""Settings, prompts, scoring, LLM client and ruflo adapter (no services needed)."""
+"""Settings, prompts, scoring, data policy, LLM client and memory (no services needed)."""
 
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -9,12 +10,12 @@ from pydantic import BaseModel, ValidationError
 
 from chimera.acquisition.scoring import VolumeScore, VolumeSubScores
 from chimera.core.config import PROJECT_ROOT, Settings
-from chimera.core.enums import EmploymentType
+from chimera.core.enums import AIUsePolicy, DataClass, EmploymentType
 from chimera.core.errors import DataPolicyError, LLMError, LLMRefusalError, PromptNotFoundError
-from chimera.core.llm import AnthropicLLM, require_cloud_llm_allowed
+from chimera.core.llm import AnthropicLLM
+from chimera.core.policy import EngagementPolicy, LLMRoute, require_llm_route_allowed
 from chimera.core.prompts import PromptLoader
-from chimera.integrations.hindsight_memory import bank_id_for
-from chimera.integrations.ruflo import _parse_json_tail
+from chimera.integrations.hindsight_memory import SwarmMemory, bank_id_for
 
 # --- settings -------------------------------------------------------------
 
@@ -146,26 +147,98 @@ async def test_llm_errors(stop_reason: str, parsed: Any, error: type[Exception])
         await llm.generate(system="s", user="u", schema=Out)
 
 
-def test_data_policy() -> None:
-    require_cloud_llm_allowed(allow_cloud_llm=True, employment_type=EmploymentType.CONTRACT)
+def policy(**overrides: Any) -> EngagementPolicy:
+    fields: dict[str, Any] = {
+        "workload_id": uuid.uuid4(),
+        "employment_type": EmploymentType.CONTRACT,
+        "ai_use_policy": AIUsePolicy.ALLOWED,
+        "allow_cloud_llm": True,
+    }
+    return EngagementPolicy(**(fields | overrides))
+
+
+def test_policy_allows_permitted_cloud_use() -> None:
+    require_llm_route_allowed(policy(), LLMRoute.COMMERCIAL, tool="anthropic")
+
+
+@pytest.mark.parametrize(
+    ("overrides", "route", "match"),
+    [
+        ({"ai_use_policy": AIUsePolicy.UNKNOWN}, LLMRoute.LOCAL, "AI-use policy"),
+        ({"ai_use_policy": AIUsePolicy.PROHIBITED}, LLMRoute.LOCAL, "prohibits"),
+        ({"allow_cloud_llm": False}, LLMRoute.COMMERCIAL, "cloud LLM"),
+        ({"data_class": DataClass.CUI}, LLMRoute.COMMERCIAL, "CUI"),
+        (
+            {"ai_use_policy": AIUsePolicy.APPROVED_TOOLS_ONLY, "approved_ai_tools": {"copilot"}},
+            LLMRoute.COMMERCIAL,
+            "not an approved",
+        ),
+    ],
+)
+def test_policy_fails_closed(overrides: dict[str, Any], route: LLMRoute, match: str) -> None:
+    with pytest.raises(DataPolicyError, match=match):
+        require_llm_route_allowed(policy(**overrides), route, tool="anthropic")
+
+
+def test_cui_allowed_on_gov_cloud_and_local() -> None:
+    cui = policy(data_class=DataClass.CUI, allow_cloud_llm=False)
+    require_llm_route_allowed(cui, LLMRoute.GOV_CLOUD, tool="bedrock")
+    require_llm_route_allowed(cui, LLMRoute.LOCAL, tool="llama")
+
+
+def test_approved_tools_are_case_insensitive() -> None:
+    p = policy(ai_use_policy=AIUsePolicy.APPROVED_TOOLS_ONLY, approved_ai_tools={"anthropic"})
+    require_llm_route_allowed(p, LLMRoute.COMMERCIAL, tool="Anthropic")
+
+
+async def test_llm_checks_policy_before_calling() -> None:
+    llm, messages = fake_llm(SimpleNamespace(stop_reason="end_turn", parsed_output=None))
     with pytest.raises(DataPolicyError):
-        require_cloud_llm_allowed(allow_cloud_llm=False, employment_type=EmploymentType.W2)
-    with pytest.raises(DataPolicyError, match="CUI"):
-        require_cloud_llm_allowed(allow_cloud_llm=True, employment_type=EmploymentType.GOVCON)
+        await llm.generate(system="s", user="u", schema=Out, policy=policy(allow_cloud_llm=False))
+    assert messages.kwargs == {}
+
+
+async def test_llm_runs_with_permitted_policy() -> None:
+    llm, _ = fake_llm(SimpleNamespace(stop_reason="end_turn", parsed_output=Out(answer="ok")))
+    assert await llm.generate(system="s", user="u", schema=Out, policy=policy()) == Out(answer="ok")
 
 
 # --- integrations ---------------------------------------------------------
 
 
 def test_hindsight_bank_is_per_workload() -> None:
-    import uuid
-
     a, b = uuid.uuid4(), uuid.uuid4()
     assert bank_id_for(a) != bank_id_for(b)
     assert bank_id_for(a) == f"chimera-{a}"
 
 
-def test_ruflo_json_parsing() -> None:
-    assert _parse_json_tail('banner\n{"id": "agent-1"}') == {"id": "agent-1"}
-    assert _parse_json_tail("no json") == {"output": "no json"}
-    assert _parse_json_tail("[1, 2]") == {"output": "[1, 2]"}
+class FakeHindsight:
+    def __init__(self) -> None:
+        self.retained: list[tuple[str, str]] = []
+
+    async def aretain(self, bank: str, content: str, **_: Any) -> None:
+        self.retained.append((bank, content))
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"data_class": DataClass.CUI},
+        {"allow_cloud_llm": False},
+        {"ai_use_policy": AIUsePolicy.UNKNOWN},
+    ],
+)
+async def test_memory_retain_is_policy_checked(overrides: dict[str, Any]) -> None:
+    fake = FakeHindsight()
+    memory = SwarmMemory(Settings(), client=fake)  # type: ignore[arg-type]
+    with pytest.raises(DataPolicyError):
+        await memory.record_outcome(policy(**overrides), summary="secret")
+    assert fake.retained == []
+
+
+async def test_memory_retain_goes_to_workload_bank() -> None:
+    fake = FakeHindsight()
+    memory = SwarmMemory(Settings(), client=fake)  # type: ignore[arg-type]
+    p = policy()
+    await memory.record_correction(p, task_id=uuid.uuid4(), draft="a", corrected="b")
+    assert fake.retained[0][0] == bank_id_for(p.workload_id)

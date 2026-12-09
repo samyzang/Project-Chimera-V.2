@@ -16,6 +16,8 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from chimera.core.policy import LLMRoute
+
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -63,10 +65,12 @@ class Settings(BaseSettings):
     # --- Agentic infrastructure ------------------------------------------
     hindsight_base_url: str = "http://localhost:8888"
     hindsight_api_key: SecretStr | None = None
-    ruflo_command: str = Field(
-        default="npx --yes ruflo@3.85.1",
-        description="Command used to invoke the ruflo CLI (Node.js is required).",
+    hindsight_llm_route: LLMRoute = Field(
+        default=LLMRoute.COMMERCIAL,
+        description="Where the Hindsight server's own LLM runs (it extracts facts on retain). "
+        "Must match HINDSIGHT_API_LLM_PROVIDER; set LOCAL or GOV_CLOUD to retain CUI.",
     )
+    hindsight_tool_name: str = "hindsight"
 
     # --- Sourcing (Module 1) -----------------------------------------------
     sam_gov_api_key: SecretStr | None = None
