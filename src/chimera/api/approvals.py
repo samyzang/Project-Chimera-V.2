@@ -10,11 +10,17 @@ from fastapi import APIRouter, Query
 from sqlalchemy import select
 
 from chimera.api.deps import ExecSettings, Session, send_task
-from chimera.api.schemas import ApprovalItem, ApprovalList, DecisionResponse
+from chimera.api.schemas import (
+    AnswerRequest,
+    AnswerResponse,
+    ApprovalItem,
+    ApprovalList,
+    DecisionResponse,
+)
 from chimera.core.enums import ApprovalStatus
-from chimera.core.hitl import RESUME_TASK, ApprovalDecision
+from chimera.core.hitl import RESUME_TASK, START_TASK, ApprovalDecision
 from chimera.db.models import Approval, TaskQueue, WorkloadProfile
-from chimera.execution_env.approvals import record_decision
+from chimera.execution_env.approvals import CLARIFICATION, record_answer, record_decision
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["hitl"])
@@ -62,6 +68,7 @@ async def list_approvals(
                 reason=_opt_str(p.get("reason")),
                 created_at=approval.created_at,
                 expires_at=approval.expires_at,
+                purpose="clarification" if p.get("purpose") == CLARIFICATION else "review",
             )
         )
     items.sort(key=lambda i: not i.needs_human)
@@ -98,3 +105,39 @@ async def decide(
 ) -> DecisionResponse:
     """Approve, edit or reject a pending approval; the swarm run resumes in a worker."""
     return await decide_and_resume(session, approval_id, body, settings)
+
+
+@router.post("/approvals/{approval_id}/answer", response_model=AnswerResponse)
+async def answer(
+    approval_id: uuid.UUID, body: AnswerRequest, session: Session, settings: ExecSettings
+) -> AnswerResponse:
+    """Answer the swarm's clarification question; the task re-runs with the answer.
+
+    The re-run is a new task whose draft starts NEEDS_HUMAN and goes through the
+    review gate again. The question, the answer, who answered and when are kept
+    on the original task and in the re-run's input.
+    """
+    result = await record_answer(
+        session,
+        approval_id,
+        answer=body.answer,
+        answered_by=body.answered_by,
+        settings=settings,
+        minutes_spent=body.minutes_spent,
+    )
+    await session.commit()
+    queued = True
+    try:
+        send_task(START_TASK, [str(result.rerun.id)])
+    except Exception:
+        logger.exception("could not queue the re-run %s", result.rerun.id)
+        queued = False
+    return AnswerResponse(
+        approval_id=result.approval.id,
+        task_id=result.task.id,
+        status=result.approval.status,
+        task_status=result.task.status,
+        rerun_task_id=result.rerun.id,
+        answered_at=result.answered_at,
+        rerun_queued=queued,
+    )

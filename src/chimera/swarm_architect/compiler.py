@@ -505,6 +505,7 @@ class _Compiler:
                 confidence=confidence,
                 needs_human=bool(reasons),
                 reason="; ".join(reasons),
+                purpose="clarification" if clarification else "review",
             )
             decision = interrupt(request.model_dump(mode="json"), response_schema=ApprovalDecision)
             update = _visit(node.id) | {"decisions": {node.id: decision.model_dump(mode="json")}}
