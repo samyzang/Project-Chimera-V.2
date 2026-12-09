@@ -5,12 +5,12 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from chimera import __version__
-from chimera.api.deps import constraint_name
+from chimera.api.deps import constraint_name, require_api_token
 from chimera.api.routes import router
 from chimera.core.db import get_engine
 from chimera.core.errors import ComplianceViolationError, DataPolicyError, ExternalToolError
@@ -36,7 +36,7 @@ def create_app() -> FastAPI:
         version=__version__,
         lifespan=_lifespan,
     )
-    app.include_router(router)
+    app.include_router(router, dependencies=[Depends(require_api_token)])
 
     @app.get("/health", tags=["ops"])
     async def health() -> dict[str, str]:

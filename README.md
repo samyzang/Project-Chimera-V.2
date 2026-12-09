@@ -94,6 +94,9 @@ AI use) are enforced in code and in the database.
 - **Compliance in one place.** SAM expiry, subcontracting share against the 50%
   limit (alert at 40%), 402(g) deferrals across employers, the EU 48-hour average
   week, engagements whose AI policy is still unknown, and missing disclosures.
+- **The API is locked by default.** Every call except `/health` needs the bearer token
+  (`CHIMERA_API_TOKEN`). A server reachable beyond loopback, or running in production,
+  refuses all calls until the token is set.
 - **No secrets in code.** Configuration comes from `.env`; blueprints and inbox
   config name environment variables only. Swarm checkpoints can be encrypted at rest.
 
@@ -108,7 +111,8 @@ Redis 7. Docker runs all of these for you.
 cp .env.example .env
 ```
 
-Fill in `CHIMERA_ANTHROPIC_API_KEY` and `HINDSIGHT_API_LLM_API_KEY` in `.env`, then:
+Fill in `CHIMERA_API_TOKEN`, `CHIMERA_ANTHROPIC_API_KEY` and `HINDSIGHT_API_LLM_API_KEY` in
+`.env`, then:
 
 ```bash
 docker compose up -d --build

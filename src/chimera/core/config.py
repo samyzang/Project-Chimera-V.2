@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     api_host: str = "127.0.0.1"
     api_port: int = 8000
+    api_token: SecretStr | None = Field(
+        default=None,
+        description="Bearer token for every API call except /health. Required in production "
+        "and whenever the API listens on anything but loopback.",
+    )
 
     # --- Storage -----------------------------------------------------------
     database_url: str = Field(
