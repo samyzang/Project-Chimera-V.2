@@ -1,0 +1,23 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "job-1",
+      "title": "Frontend Engineer",
+      "employmentType": "Contract",
+      "location": "Remote",
+      "isListed": true,
+      "publishedAt": "2026-11-30T12:00:00.000+00:00",
+      "jobUrl": "https://jobs.ashbyhq.com/initech/job-1",
+      "applyUrl": "https://jobs.ashbyhq.com/initech/job-1/application",
+      "descriptionPlain": "Ship routine UI changes. Requires 4 hours overlap with US Eastern."
+    },
+    {
+      "id": "job-2",
+      "title": "Hidden role",
+      "employmentType": "FullTime",
+      "isListed": false,
+      "descriptionPlain": "Direct-link only."
+    }
+  ]
+}

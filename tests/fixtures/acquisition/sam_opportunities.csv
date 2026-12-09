@@ -1,0 +1,5 @@
+NoticeId,Title,Sol#,Department/Ind.Agency,Office,PostedDate,Type,SetASideCode,SetASide,ResponseDeadLine,NaicsCode,ClassificationCode,PopCity,PopState,PopCountry,Active,Link,Description
+n-001,Report Automation,SOL-001,GENERAL SERVICES ADMINISTRATION,FAS,2026-12-05 09:30:00.000-05,Solicitation,SBA,Total Small Business Set-Aside (FAR 19.5),2026-12-29T15:00:00-05:00,541511,D302,Washington,DC,USA,Yes,https://sam.gov/opp/n-001/view,"Automate monthly reports.
+Deliverables have acceptance criteria."
+n-002,Old Notice,SOL-002,DEPT OF ENERGY,HQ,2026-01-05 09:30:00.000-05,Solicitation,,,2026-02-01T15:00:00-05:00,541511,D302,,,USA,Yes,,Old.
+n-003,Inactive Notice,SOL-003,DEPT OF ENERGY,HQ,2026-12-05 09:30:00.000-05,Solicitation,,,2026-12-20T15:00:00-05:00,541511,D302,,,USA,No,,Inactive.
