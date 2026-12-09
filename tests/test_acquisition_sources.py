@@ -178,6 +178,15 @@ async def test_sam_api_paginates_by_page_index() -> None:
     assert first.location == "Arlington, VA, USA"
     assert first.deadline is not None and first.deadline.day == 30
     assert "W912-26-Q-0001" in first.text
+    # resourceLinks: listed, null (none) and absent (unknown).
+    assert first.attachment_links == [
+        "https://sam.gov/api/prod/opps/v3/opportunities/resources/files/f1/download?api_key=null&token="
+    ]
+    assert items[1].attachment_links == []
+    assert items[2].attachment_links is None
+    # The description is a link that was not fetched: recorded, so the gate holds it.
+    assert any("description not retrieved" in i for i in first.document_issues)
+    assert items[2].document_issues == []  # empty description, nothing to fetch
 
 
 async def test_sam_api_respects_request_budget() -> None:
@@ -201,6 +210,10 @@ async def test_sam_api_respects_request_budget() -> None:
         items = await collect(source)
     assert calls == 1
     assert len(items) == 2
+    assert all(
+        "description not retrieved: SAM.gov request budget used up" in i.document_issues
+        for i in items
+    )
 
 
 async def test_sam_api_fetches_descriptions_within_budget() -> None:
@@ -317,6 +330,21 @@ async def test_adzuna() -> None:
                         "entityRegistration": {
                             "registrationStatus": "Active",
                             "exclusionStatusFlag": "D",
+                        }
+                    }
+                ]
+            },
+            True,
+            True,
+        ),
+        (
+            # v3 returns Y (debarred) or N (https://open.gsa.gov/api/entity-api/).
+            {
+                "entityData": [
+                    {
+                        "entityRegistration": {
+                            "registrationStatus": "Active",
+                            "exclusionStatusFlag": "Y",
                         }
                     }
                 ]

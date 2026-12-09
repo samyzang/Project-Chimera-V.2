@@ -108,6 +108,7 @@ def credentials(**overrides: Any) -> ComplianceCredentials:
         "sam_status": SamEntityStatus(
             registration_active=True, active_exclusion=False, checked_on=TODAY
         ),
+        "size": {"average_annual_receipts_usd": "2500000", "verified": True},
     }
     base.update(overrides)
     return ComplianceCredentials.model_validate(base)
@@ -137,6 +138,7 @@ def notice(text: str = "Data cleaning services.", **kw: Any) -> RawOpportunity:
         "naics": "541511",
         "set_aside": "SBA",
         "deadline": datetime(2026, 12, 30, 22, tzinfo=UTC),
+        "attachment_links": [],  # SAM listed no attachments
     }
     base.update(kw)
     return RawOpportunity.model_validate(base)
@@ -360,7 +362,7 @@ async def test_run_records_compliance_and_quarantine(session: AsyncSession) -> N
     cui = rows["cui1"]
     assert cui.status is OpportunityStatus.NEW
     assert cui.compliance_decision is not None and cui.compliance_decision["quarantined"]
-    assert cui.raw["_chimera"]["attachments"] == ["spec.pdf"]
+    assert [a["name"] for a in cui.raw["_chimera"]["attachments"]] == ["spec.pdf"]
     assert "Specification" not in str(cui.raw)
     fcl = rows["fcl1"]
     assert fcl.status is OpportunityStatus.DISCARDED

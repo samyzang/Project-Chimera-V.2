@@ -12,6 +12,7 @@ import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from chimera.acquisition.attachments import AttachmentFetcher, AttachmentLimits
 from chimera.acquisition.compliance import ComplianceCredentials, load_credentials
 from chimera.acquisition.exclusions import ExclusionLookup, SamEntityLookup
 from chimera.acquisition.language import GoogleTranslatorAdapter
@@ -19,6 +20,7 @@ from chimera.acquisition.pipeline import AcquisitionPipeline
 from chimera.acquisition.settings import AcquisitionSettings, get_acquisition_settings
 from chimera.acquisition.sources import OpportunitySource, SamGovApiSource, SamGovCsvSource
 from chimera.acquisition.sources import build_sources as build_configured_sources
+from chimera.acquisition.sources.sam_gov import RequestBudget
 from chimera.core.config import get_settings
 from chimera.core.errors import ComplianceViolationError
 from chimera.core.llm import AnthropicLLM
@@ -59,6 +61,13 @@ async def _run(
                         base_url=acq.sam_entity_api_url,
                         budget=sam.budget if sam else None,
                     )
+                # Attachments are downloaded here, in the worker, never at API request time.
+                fetcher = AttachmentFetcher(
+                    client,
+                    api_key=acq.sam_gov_api_key,
+                    limits=AttachmentLimits.from_settings(acq),
+                    budget=RequestBudget(acq.sam_gov_attachment_max_downloads_per_run),
+                )
                 pipeline = AcquisitionPipeline(
                     session=session,
                     llm=AnthropicLLM(settings),
@@ -68,6 +77,7 @@ async def _run(
                     credentials=credentials,
                     exclusion_lookup=lookup,
                     rescore=rescore,
+                    attachment_fetcher=fetcher,
                 )
                 result = await pipeline.run(sources)
     finally:

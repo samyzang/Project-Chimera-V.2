@@ -3,13 +3,17 @@
 Order matters for data handling:
 
 1. Dedupe on ``(source, external_id)`` within the run and against the database.
-2. Scan for CUI markings *before* translation or any LLM call. A marked
-   opportunity is quarantined: stored for manual review, never translated,
-   extracted or scored.
-3. Detect the language locally and translate non-English text (original kept).
-4. GovCon notices go through the fail-closed gate; only eligible ones are fit
-   scored. Everything else is fit scored.
-5. Upsert an :class:`~chimera.db.models.Opportunity` with the score breakdown,
+2. Download the attachments a GovCon notice lists (PDF, DOCX, TXT, within strict
+   limits) and extract their text. A link that cannot be fetched or parsed is
+   recorded as a document issue, which holds the notice for manual review.
+3. Scan the posting and its attachments for CUI markings *before* translation or
+   any LLM call. A marked opportunity is quarantined: stored for manual review,
+   never translated, extracted or scored.
+4. Detect the language locally and translate non-English text (original kept).
+5. GovCon notices go through the fail-closed gate, which also reads the
+   deterministic clearance and set-aside scan of the description and attachments;
+   only eligible ones are fit scored. Everything else is fit scored.
+6. Upsert an :class:`~chimera.db.models.Opportunity` with the score breakdown,
    compliance decision, discard reason and status. Every score is persisted so
    the weights can be refit against outcomes.
 """
@@ -26,6 +30,7 @@ from sqlalchemy import case, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chimera.acquisition.attachments import AttachmentFetcher, redact_url
 from chimera.acquisition.compliance import (
     ComplianceCredentials,
     ComplianceDecision,
@@ -35,7 +40,7 @@ from chimera.acquisition.compliance import (
     quarantine_decision,
 )
 from chimera.acquisition.exclusions import ExclusionLookup
-from chimera.acquisition.govcon_scan import scan_for_cui, scan_solicitation
+from chimera.acquisition.govcon_scan import TextScanResult, scan_for_cui, scan_solicitation
 from chimera.acquisition.language import LanguageResult, Translator, normalize_language
 from chimera.acquisition.scoring import FitScore, FitScorer
 from chimera.acquisition.settings import AcquisitionSettings
@@ -76,6 +81,7 @@ class ProcessedOpportunity(BaseModel):
     status: OpportunityStatus
     decision: ComplianceDecision | None = None
     requirements: SolicitationRequirements | None = None
+    scan: TextScanResult | None = None
     score: FitScore | None = None
     discard_reason: str | None = None
 
@@ -105,6 +111,8 @@ class AcquisitionPipeline:
         settings: Module 1 settings (threshold, translation switch, exclusion age).
         credentials: The LLC's verified credentials; ``None`` fails every GovCon notice.
         exclusion_lookup: Refreshes a missing or stale SAM status once per run.
+        attachment_fetcher: Downloads the attachments GovCon notices list; without
+            one, a notice that lists attachments is held for manual review.
         today: Evaluation date.
         rescore: Re-process opportunities already in the database.
     """
@@ -122,6 +130,7 @@ class AcquisitionPipeline:
         fit_scorer: FitScorer | None = None,
         loader: PromptLoader | None = None,
         rescore: bool = False,
+        attachment_fetcher: AttachmentFetcher | None = None,
     ) -> None:
         self._session = session
         self._llm = llm
@@ -134,6 +143,7 @@ class AcquisitionPipeline:
         self._scorer = fit_scorer or FitScorer(llm, loader=loader)
         self._loader = loader
         self._rescore = rescore
+        self._attachments = attachment_fetcher
 
     async def run(self, sources: Iterable[OpportunitySource]) -> PipelineResult:
         result = PipelineResult()
@@ -180,8 +190,20 @@ class AcquisitionPipeline:
         )
         return found is not None
 
+    async def _with_attachments(self, item: RawOpportunity) -> RawOpportunity:
+        if item.employment_type is not EmploymentType.GOVCON or not item.attachment_links:
+            return item
+        if self._attachments is None:
+            issue = (
+                f"{len(item.attachment_links)} attachment(s) listed but not downloaded "
+                "(no attachment fetcher configured)"
+            )
+            return item.model_copy(update={"document_issues": [*item.document_issues, issue]})
+        return await self._attachments.collect(item)
+
     async def process(self, item: RawOpportunity) -> ProcessedOpportunity:
-        """Decide one opportunity without touching the database."""
+        """Decide one opportunity without touching the database (attachments are fetched)."""
+        item = await self._with_attachments(item)
         markings = scan_for_cui(f"{item.title}\n{item.text}", item.attachments)
         if markings:
             return ProcessedOpportunity(
@@ -271,9 +293,19 @@ class AcquisitionPipeline:
             "\n\n".join(p for p in (item.title, item.text, language.translated_text) if p),
             item.attachments,
         )
+        unchecked = list(item.document_issues)
+        if item.attachment_links is None:
+            unchecked.append("the source does not list the notice's attachments")
         document = "\n\n".join(
             [english, *(f"Attachment {a.name}:\n{a.text}" for a in item.attachments)]
         )
+        limit = self._settings.govcon_llm_max_chars
+        if len(document) > limit:
+            unchecked.append(
+                f"solicitation text is {len(document)} characters; requirement extraction "
+                f"read only the first {limit}"
+            )
+            document = document[:limit]
         requirements = await extract_requirements(
             self._llm, solicitation_id=item.external_id, document=document, loader=self._loader
         )
@@ -284,8 +316,10 @@ class AcquisitionPipeline:
             today=self._today,
             scan=scan,
             exclusion_max_age_days=self._settings.exclusion_check_max_age_days,
+            unchecked_documents=unchecked,
+            size_table_max_age_days=self._settings.sba_size_table_max_age_days,
         )
-        extra: dict[str, Any] = {"decision": decision, "requirements": requirements}
+        extra: dict[str, Any] = {"decision": decision, "requirements": requirements, "scan": scan}
         if decision.eligible:
             score = await self._score(item, language)
             return self._from_score(item, language, score, **extra)
@@ -324,9 +358,23 @@ class AcquisitionPipeline:
             compliance = processed.decision.model_dump(mode="json")
             if processed.requirements is not None:
                 compliance["requirements"] = processed.requirements.model_dump(mode="json")
+            if processed.scan is not None:
+                compliance["scan"] = processed.scan.model_dump(mode="json")
+        quarantined = processed.decision is not None and processed.decision.quarantined
+        keep = 0 if quarantined else self._settings.sam_gov_attachment_store_chars
         raw = dict(item.raw)
         raw["_chimera"] = {
-            "attachments": [a.name for a in item.attachments],
+            # Text of quarantined (CUI-marked) attachments is not stored.
+            "attachments": [
+                {**a.model_dump(mode="json", exclude={"text"}), "text": a.text[:keep]}
+                for a in item.attachments
+            ],
+            "attachment_links": (
+                None
+                if item.attachment_links is None
+                else [redact_url(u) for u in item.attachment_links]
+            ),
+            "document_issues": item.document_issues,
             "translation_error": processed.language.translation_error,
         }
         values: dict[str, Any] = {
