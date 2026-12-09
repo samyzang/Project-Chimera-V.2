@@ -10,6 +10,28 @@
   overflow: auto;
 }
 
+/* A swarm's clarification question reads as prose, not as a draft to send. */
+.draft-text.question-text {
+  font-family: inherit;
+  font-size: 0.9375rem;
+}
+
+/* A drafted resume or cover letter, rendered for reading. */
+.doc-page {
+  max-width: 46rem;
+  line-height: 1.55;
+}
+
+.doc-heading {
+  margin: 1.25rem 0 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--tblr-border-color);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tblr-secondary);
+}
+
 .queue-item {
   cursor: pointer;
 }
@@ -34,4 +56,9 @@
 
 .min-w-0 {
   min-width: 0;
+}
+
+/* A row waiting for the operator: a thin accent on the left, not a full fill. */
+.row-pending > td:first-child {
+  box-shadow: inset 3px 0 0 var(--tblr-yellow);
 }

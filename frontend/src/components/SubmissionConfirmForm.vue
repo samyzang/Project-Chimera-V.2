@@ -7,7 +7,15 @@ import type { SubmissionRecorded } from '../api/types'
 import { submissionBlocker } from '../lib/submission'
 import { useAction } from '../lib/useAsync'
 
-const applicationId = ref('')
+const props = defineProps<{
+  /** Pre-fills the id, e.g. from the application the user is looking at. */
+  initialId?: string
+  /** Show the pre-filled id read-only. */
+  lockId?: boolean
+}>()
+const emit = defineEmits<{ recorded: [result: SubmissionRecorded] }>()
+
+const applicationId = ref(props.initialId ?? '')
 const userConfirmed = ref(false)
 const recorded = ref<SubmissionRecorded | null>(null)
 const action = useAction()
@@ -33,7 +41,8 @@ async function record(): Promise<void> {
   })
   if (ok && result) {
     recorded.value = result
-    applicationId.value = ''
+    if (!props.lockId) applicationId.value = ''
+    emit('recorded', result)
   }
 }
 </script>
@@ -48,10 +57,11 @@ async function record(): Promise<void> {
         class="form-control mono"
         placeholder="00000000-0000-0000-0000-000000000000"
         autocomplete="off"
+        :readonly="lockId"
         data-test="application-id"
       />
-      <div class="form-text">
-        The id is the folder name the draft was written to (the application output directory).
+      <div v-if="!lockId" class="form-text">
+        The id is shown on each application above, and is the folder name its draft was written to.
       </div>
     </div>
     <label class="form-check mb-3">
@@ -69,7 +79,7 @@ async function record(): Promise<void> {
       <button
         type="submit"
         class="btn btn-primary"
-        :disabled="blocker !== null || action.busy.value"
+        :disabled="blocker !== null || action.busy.value || (lockId && recorded !== null)"
         data-test="record"
       >
         Record my submission

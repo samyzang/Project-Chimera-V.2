@@ -11,6 +11,7 @@ const API_PATHS = [
   '/compliance',
   '/dashboard',
   '/disclosures',
+  '/entities',
   '/health',
   '/inbox',
   '/llc-profiles',
@@ -19,6 +20,7 @@ const API_PATHS = [
   '/sourcing',
   '/swarm',
   '/time-entries',
+  '/treasury',
   '/workloads',
 ]
 const apiTarget = process.env.CHIMERA_API_URL ?? 'http://127.0.0.1:8000'

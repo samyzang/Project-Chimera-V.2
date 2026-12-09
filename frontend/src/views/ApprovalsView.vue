@@ -3,8 +3,15 @@
 // Contract: POST /approvals/{id}/decision with chimera.core.hitl.ApprovalDecision.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '../api'
-import type { ApprovalDecision, ApprovalItem, ApprovalStatus, DecisionResponse } from '../api/types'
+import type {
+  AnswerResponse,
+  ApprovalDecision,
+  ApprovalItem,
+  ApprovalStatus,
+  DecisionResponse,
+} from '../api/types'
 import { APPROVAL_STATUSES } from '../api/types'
+import ClarificationAnswerForm from '../components/ClarificationAnswerForm.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import StateBlock from '../components/StateBlock.vue'
 import {
@@ -32,6 +39,7 @@ const flaggedCount = computed(() => items.value.filter((i) => i.needs_human).len
 const selectedId = ref<string | null>(null)
 const selected = computed(() => items.value.find((i) => i.approval_id === selectedId.value) ?? null)
 const isPending = computed(() => selected.value?.status === 'PENDING')
+const isQuestion = computed(() => selected.value?.purpose === 'clarification')
 
 watch(items, (list) => {
   if (!list.some((i) => i.approval_id === selectedId.value)) {
@@ -59,6 +67,7 @@ const editedText = ref('')
 const note = ref('')
 const confirmReject = ref(false)
 const lastResult = ref<{ company: string; result: DecisionResponse } | null>(null)
+const lastAnswer = ref<{ company: string; result: AnswerResponse } | null>(null)
 const decision = useAction()
 
 watch(selectedId, () => {
@@ -96,13 +105,26 @@ async function submit(action: ApprovalDecision['action']): Promise<void> {
   })
   confirmReject.value = false
   if (ok && response) {
+    lastAnswer.value = null
     lastResult.value = { company: item.company, result: response }
-    const index = items.value.findIndex((i) => i.approval_id === item.approval_id)
-    await approvals.reload()
-    const next = items.value[Math.min(index, items.value.length - 1)]
-    selectedId.value = next?.approval_id ?? null
-    void refreshPendingCount()
+    await advanceFrom(item)
   }
+}
+
+async function advanceFrom(item: ApprovalItem): Promise<void> {
+  const index = items.value.findIndex((i) => i.approval_id === item.approval_id)
+  await approvals.reload()
+  const next = items.value[Math.min(index, items.value.length - 1)]
+  selectedId.value = next?.approval_id ?? null
+  void refreshPendingCount()
+}
+
+async function onAnswered(response: AnswerResponse): Promise<void> {
+  const item = selected.value
+  if (!item) return
+  lastResult.value = null
+  lastAnswer.value = { company: item.company, result: response }
+  await advanceFrom(item)
 }
 
 const decidedLabel: Record<ApprovalStatus, string> = {
@@ -159,6 +181,21 @@ function select(item: ApprovalItem): void {
         <button type="button" class="btn-close" aria-label="Dismiss" @click="lastResult = null"></button>
       </div>
 
+      <div v-if="lastAnswer" class="alert alert-dismissible" :class="lastAnswer.result.rerun_queued ? 'alert-success' : 'alert-warning'" role="status" data-test="answer-result">
+        <div>
+          <strong>{{ lastAnswer.company }}:</strong> your answer is recorded and the question is closed.
+          <span v-if="lastAnswer.result.rerun_queued">
+            A re-run was queued (task <span class="mono">{{ lastAnswer.result.rerun_task_id }}</span>).
+            Its draft will come back here for your review; nothing is sent until you approve it.
+          </span>
+          <span v-else>
+            The re-run task <span class="mono">{{ lastAnswer.result.rerun_task_id }}</span> was created but
+            could not be queued. Check that the worker and Redis are running.
+          </span>
+        </div>
+        <button type="button" class="btn-close" aria-label="Dismiss" @click="lastAnswer = null"></button>
+      </div>
+
       <div class="row g-3">
         <div class="col-lg-5">
           <div class="card">
@@ -191,16 +228,19 @@ function select(item: ApprovalItem): void {
                   @keydown.enter="select(item)"
                 >
                   <div class="d-flex align-items-center gap-2">
-                    <span v-if="item.needs_human" class="badge bg-red text-red-fg">Needs you</span>
+                    <span v-if="item.purpose === 'clarification' && item.status === 'PENDING'" class="badge bg-azure text-azure-fg">Question</span>
+                    <span v-else-if="item.needs_human" class="badge bg-red text-red-fg">Needs you</span>
                     <span v-else-if="item.status === 'PENDING'" class="badge bg-azure-lt">Ready for review</span>
                     <span v-else class="badge" :class="approvalStatusBadge[item.status]">{{ humanize(item.status) }}</span>
+                    <span v-if="item.swarm_flagged" class="badge bg-orange text-orange-fg" title="The swarm raised this flag itself">Swarm flag</span>
                     <strong class="text-truncate">{{ item.company }}</strong>
                     <span class="ms-auto text-secondary small text-nowrap">{{ relativeTime(item.created_at) }}</span>
                   </div>
                   <div class="text-secondary small mt-1 text-truncate">
-                    {{ item.action ?? item.node_id }}
+                    <template v-if="item.purpose === 'clarification'">Asks: {{ item.draft ?? 'a question' }}</template>
+                    <template v-else>{{ item.action ?? item.node_id }}</template>
                   </div>
-                  <div class="d-flex align-items-center gap-2 mt-1 small">
+                  <div v-if="item.purpose !== 'clarification'" class="d-flex align-items-center gap-2 mt-1 small">
                     <span class="text-secondary">Confidence</span>
                     <div class="progress progress-sm flex-fill" style="max-width: 8rem">
                       <div
@@ -232,7 +272,24 @@ function select(item: ApprovalItem): void {
               </div>
             </div>
 
-            <div v-if="selected.needs_human" class="card-body border-bottom bg-red-lt">
+            <div v-if="selected.swarm_flagged" class="card-body border-bottom bg-orange-lt" data-test="swarm-flag">
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-orange text-orange-fg">Swarm flag</span>
+                <strong>The swarm itself flagged this.</strong>
+              </div>
+              <div class="mt-1">{{ selected.swarm_reason || 'The swarm gave no reason.' }}</div>
+              <div class="small text-secondary mt-1">
+                This is a hard flag: the review gate never clears it, whatever the confidence.
+              </div>
+            </div>
+            <div v-if="isQuestion" class="card-body border-bottom bg-azure-lt">
+              <strong>The swarm needs an answer before it can continue.</strong>
+              <div class="small mt-1">
+                Answer the question below. The task then re-runs with your answer, and the new draft
+                comes back here for review.
+              </div>
+            </div>
+            <div v-else-if="selected.needs_human" class="card-body border-bottom bg-red-lt">
               <div class="d-flex gap-2">
                 <strong class="text-red">Flagged: needs you.</strong>
               </div>
@@ -245,16 +302,25 @@ function select(item: ApprovalItem): void {
 
             <div class="card-body border-bottom">
               <dl class="row mb-0 small">
-                <dt class="col-sm-3">Approving does</dt>
-                <dd class="col-sm-9">{{ selected.action ?? '—' }}</dd>
+                <template v-if="isQuestion">
+                  <dt class="col-sm-3">Purpose</dt>
+                  <dd class="col-sm-9">Clarification question from the swarm</dd>
+                </template>
+                <template v-else>
+                  <dt class="col-sm-3">Approving does</dt>
+                  <dd class="col-sm-9">{{ selected.action ?? '—' }}</dd>
+                </template>
                 <dt class="col-sm-3">Recipient</dt>
                 <dd class="col-sm-9">{{ selected.recipient ?? '—' }}</dd>
                 <dt class="col-sm-3">Confidence</dt>
                 <dd class="col-sm-9">
+                  <span v-if="isQuestion" class="text-secondary">not applicable to a question</span>
+                  <template v-else>
                   <span :class="selected.confidence === null ? 'text-secondary' : ''">
                     {{ selected.confidence === null ? 'none reported' : formatPercent(selected.confidence) }}
                   </span>
                   <span v-if="!selected.needs_human" class="text-secondary"> &middot; "Ready" still means ready for your review.</span>
+                  </template>
                 </dd>
                 <dt class="col-sm-3">Created</dt>
                 <dd class="col-sm-9">{{ formatDateTime(selected.created_at) }}</dd>
@@ -270,7 +336,7 @@ function select(item: ApprovalItem): void {
 
             <div class="card-body border-bottom">
               <div class="d-flex align-items-center mb-2">
-                <h4 class="mb-0">{{ editing ? 'Your edited version' : 'Draft' }}</h4>
+                <h4 class="mb-0">{{ isQuestion ? 'The swarm asks' : editing ? 'Your edited version' : 'Draft' }}</h4>
                 <span v-if="editing" class="ms-auto small text-secondary">
                   Your text is what gets sent, plus the AI disclosure label where required.
                 </span>
@@ -282,11 +348,20 @@ function select(item: ApprovalItem): void {
                 rows="12"
                 aria-label="Edited draft"
               ></textarea>
-              <div v-else-if="selected.draft" class="draft-text border rounded p-3">{{ selected.draft }}</div>
-              <div v-else class="text-secondary">This approval carries no draft text.</div>
+              <div v-else-if="selected.draft" class="draft-text border rounded p-3" :class="{ 'question-text': isQuestion }">{{ selected.draft }}</div>
+              <div v-else class="text-secondary">{{ isQuestion ? 'The swarm sent no question text.' : 'This approval carries no draft text.' }}</div>
             </div>
 
-            <div v-if="isPending" class="card-body">
+            <div v-if="isPending && isQuestion" class="card-body">
+              <ClarificationAnswerForm
+                :key="selected.approval_id"
+                v-model:minutes="reviewMinutes"
+                :item="selected"
+                @answered="onAnswered"
+                @reject="confirmReject = true"
+              />
+            </div>
+            <div v-else-if="isPending" class="card-body">
               <div class="row g-2 mb-3">
                 <div class="col-md-9">
                   <label class="form-label" for="note">Note (optional)</label>
@@ -340,8 +415,11 @@ function select(item: ApprovalItem): void {
     </div>
   </div>
 
-  <ModalDialog v-if="confirmReject && selected" title="Reject this draft?" size="sm" @close="confirmReject = false">
-    <p class="mb-2">Nothing is sent. The task for <strong>{{ selected.company }}</strong> is marked rejected.</p>
+  <ModalDialog v-if="confirmReject && selected" :title="isQuestion ? 'Reject instead of answering?' : 'Reject this draft?'" size="sm" @close="confirmReject = false">
+    <p class="mb-2">
+      Nothing is sent. The task for <strong>{{ selected.company }}</strong> is marked rejected<span v-if="isQuestion">
+      and does not re-run</span>.
+    </p>
     <label class="form-label" for="reject-note">Reason (optional)</label>
     <textarea id="reject-note" v-model="note" class="form-control" rows="3"></textarea>
     <template #footer>

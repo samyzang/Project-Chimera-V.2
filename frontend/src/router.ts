@@ -34,6 +34,72 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Applications' },
   },
   {
+    path: '/entities',
+    component: () => import('./views/entities/EntitiesLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'entities',
+        component: () => import('./views/entities/EntitiesRegisterView.vue'),
+        meta: { title: 'Entity register' },
+      },
+      {
+        path: 'actions',
+        name: 'entity-actions',
+        component: () => import('./views/entities/EntityActionsView.vue'),
+        meta: { title: 'Entity actions' },
+      },
+      {
+        path: 'plan/:opportunityId?',
+        name: 'entity-plan',
+        component: () => import('./views/entities/EntityPlanView.vue'),
+        meta: { title: 'Entity plan' },
+      },
+      {
+        path: 'calendar',
+        name: 'entity-calendar',
+        component: () => import('./views/entities/EntitiesCalendarView.vue'),
+        meta: { title: 'Compliance calendar' },
+      },
+      {
+        path: 'agreements',
+        name: 'entity-agreements',
+        component: () => import('./views/entities/EntitiesAgreementsView.vue'),
+        meta: { title: 'Intercompany agreements' },
+      },
+    ],
+  },
+  {
+    path: '/money',
+    component: () => import('./views/money/MoneyLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'money',
+        component: () => import('./views/money/AccountsView.vue'),
+        meta: { title: 'Bank accounts' },
+      },
+      {
+        path: 'payees',
+        name: 'money-payees',
+        component: () => import('./views/money/PayeesView.vue'),
+        meta: { title: 'Payees' },
+      },
+      {
+        path: 'rules',
+        name: 'money-rules',
+        component: () => import('./views/money/RulesView.vue'),
+        meta: { title: 'Transfer rules' },
+      },
+      {
+        path: 'transfers',
+        name: 'money-transfers',
+        component: () => import('./views/money/TransfersView.vue'),
+        meta: { title: 'Transfers' },
+      },
+    ],
+  },
+  {
     path: '/swarm',
     name: 'swarm',
     component: () => import('./views/SwarmView.vue'),
