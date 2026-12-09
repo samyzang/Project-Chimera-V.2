@@ -12,7 +12,13 @@ celery_app = Celery(
     "chimera",
     broker=_settings.redis_url,
     backend=_settings.redis_url,
-    include=["chimera.workers.tasks"],
+    include=[
+        "chimera.workers.tasks",
+        "chimera.acquisition.jobs",
+        "chimera.application.jobs",
+        "chimera.swarm_architect.jobs",
+        "chimera.execution_env.jobs",
+    ],
 )
 celery_app.conf.update(
     task_serializer="json",
@@ -26,5 +32,6 @@ celery_app.conf.update(
         "chimera.swarm.*": {"queue": "swarm"},
         "chimera.execution.*": {"queue": "execution"},
         "chimera.acquisition.*": {"queue": "acquisition"},
+        "chimera.application.*": {"queue": "acquisition"},
     },
 )
