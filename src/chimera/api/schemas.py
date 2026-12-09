@@ -99,6 +99,11 @@ class ApprovalItem(BaseModel):
     confidence: float | None
     needs_human: bool
     reason: str | None
+    swarm_flagged: bool = Field(
+        default=False,
+        description="The swarm itself raised the flag (a hard flag the review gate never clears).",
+    )
+    swarm_reason: str | None = None
     created_at: datetime
     expires_at: datetime | None
     purpose: Literal["review", "clarification"] = Field(

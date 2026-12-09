@@ -157,3 +157,32 @@ async def test_compliance_reads_workload_columns(
     assert panel["subcontracting"][0]["percent"] == 45.0
     assert panel["subcontracting"][0]["level"] != "ok"
     assert panel["retirement_deferrals"]["total_ytd"] == 10000.0
+
+
+async def test_applications_listed_and_read_with_draft(
+    api_client: AsyncClient, session: AsyncSession
+) -> None:
+    w = WorkloadProfile(company="Acme", role="QA", employment_type=EmploymentType.CONTRACT)
+    session.add(w)
+    await session.commit()
+    drafted = ApplicationLog(
+        workload_id=w.id,
+        status=ApplicationStatus.AWAITING_REVIEW,
+        draft_content={"cover_letter": "Dear Acme"},
+    )
+    empty = ApplicationLog(workload_id=w.id, status=ApplicationStatus.DRAFTING)
+    session.add_all([drafted, empty])
+    await session.commit()
+
+    listed = (await api_client.get("/applications", params={"workload_id": str(w.id)})).json()
+    assert {item["id"]: item["has_draft"] for item in listed} == {
+        str(drafted.id): True,
+        str(empty.id): False,
+    }
+    assert "draft_content" not in listed[0]
+    awaiting = await api_client.get("/applications", params={"status": "AWAITING_REVIEW"})
+    assert [item["id"] for item in awaiting.json()] == [str(drafted.id)]
+
+    detail = (await api_client.get(f"/applications/{drafted.id}")).json()
+    assert detail["draft_content"] == {"cover_letter": "Dear Acme"}
+    assert (await api_client.get(f"/applications/{uuid.uuid4()}")).status_code == 404

@@ -52,6 +52,7 @@ async def list_approvals(
     for approval, wid, company in (await session.execute(stmt)).all():
         p = approval.payload
         confidence = p.get("confidence")
+        swarm_flagged = bool(p.get("graph_needs_human", False))
         items.append(
             ApprovalItem(
                 approval_id=approval.id,
@@ -66,6 +67,8 @@ async def list_approvals(
                 confidence=float(confidence) if confidence is not None else None,
                 needs_human=bool(p.get("needs_human", True)),
                 reason=_opt_str(p.get("reason")),
+                swarm_flagged=swarm_flagged,
+                swarm_reason=_opt_str(p.get("graph_reason")) if swarm_flagged else None,
                 created_at=approval.created_at,
                 expires_at=approval.expires_at,
                 purpose="clarification" if p.get("purpose") == CLARIFICATION else "review",

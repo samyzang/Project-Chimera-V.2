@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,8 +57,13 @@ async def test_new_engagement_starts_with_unknown_ai_policy(
     assert opportunity.status is OpportunityStatus.CONVERTED
     assert str(opportunity.workload_id) == workload["id"]
 
-    patched = await api_client.patch(f"/workloads/{workload['id']}", json={"status": "ACTIVE"})
+    patched = await api_client.patch(
+        f"/workloads/{workload['id']}", json={"status": "ACTIVE", "expected_weekly_hours": 20}
+    )
     assert patched.json()["status"] == "ACTIVE"
+    read = (await api_client.get(f"/workloads/{workload['id']}")).json()
+    assert read["expected_weekly_hours"] == 20 and read["approved_ai_tools"] == []
+    assert (await api_client.get(f"/workloads/{uuid.uuid4()}")).status_code == 404
     # Policy fields are not editable here; they have their own endpoint.
     sneaky = await api_client.patch(f"/workloads/{workload['id']}", json={"allow_cloud_llm": True})
     assert sneaky.status_code == 422

@@ -98,6 +98,20 @@ class WorkloadOut(BaseModel):
     allow_cloud_llm: bool
     disclosure_required: bool
     llc_profile_id: uuid.UUID | None
+    government_funded: bool
+    exclusivity_clause: bool
+    approved_ai_tools: list[str]
+    jurisdiction: str
+    core_hours: dict[str, Any]
+    expected_weekly_hours: float | None
+    competitors: list[str]
+    compensation_amount: Decimal | None
+    compensation_unit: str | None
+    currency: str
+    retirement_deferral_ytd: Decimal
+    retirement_deferral_year: int | None
+    subcontract_paid_total: Decimal | None
+    subcontract_paid_to_others: Decimal | None
 
 
 class LLCProfileIn(BaseModel):
@@ -147,6 +161,14 @@ async def list_workloads(
     if status_filter is not None:
         query = query.where(WorkloadProfile.status == status_filter)
     return list((await session.scalars(query)).all())
+
+
+@router.get("/workloads/{workload_id}", response_model=WorkloadOut)
+async def get_workload(workload_id: uuid.UUID, session: Session) -> WorkloadProfile:
+    workload = await session.get(WorkloadProfile, workload_id)
+    if workload is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "workload not found")
+    return workload
 
 
 @router.post("/workloads", response_model=WorkloadOut, status_code=status.HTTP_201_CREATED)

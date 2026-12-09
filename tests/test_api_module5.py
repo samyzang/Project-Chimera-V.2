@@ -109,6 +109,21 @@ async def make_approval(
 # --- approvals ----------------------------------------------------------------
 
 
+async def test_listing_tells_swarm_flags_from_gate_flags(
+    api_client: AsyncClient, session: AsyncSession
+) -> None:
+    w = await make_workload(session)
+    _, approval = await make_approval(session, w, draft="Done")
+    approval.payload = {
+        **approval.payload,
+        "graph_needs_human": True,
+        "graph_reason": "needs clarification",
+    }
+    await session.commit()
+    (item,) = (await api_client.get("/approvals")).json()["items"]
+    assert item["swarm_flagged"] is True and item["swarm_reason"] == "needs clarification"
+
+
 async def test_list_and_approve_with_disclosure_label(
     api_client: AsyncClient, session: AsyncSession, sent: Sent, exec_env: pytest.MonkeyPatch
 ) -> None:
@@ -120,6 +135,7 @@ async def test_list_and_approve_with_disclosure_label(
     (item,) = listing["items"]
     assert item["draft"] == "Merged, thanks!"
     assert (item["recipient"], item["confidence"], item["company"]) == ("#qa", 0.8, "Acme")
+    assert item["swarm_flagged"] is False and item["swarm_reason"] is None
 
     response = await api_client.post(
         f"/approvals/{approval.id}/decision", json={"action": "approve", "minutes_spent": 2}
