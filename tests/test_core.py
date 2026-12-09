@@ -34,7 +34,6 @@ def test_secrets_are_masked() -> None:
 # --- prompts --------------------------------------------------------------
 
 PROMPT_PLACEHOLDERS = {
-    "acquisition/volume_scorer": {"language", "employment_type", "posting"},
     "acquisition/govcon_requirements": {"solicitation_id", "document"},
     "swarm_architect/meta_agent": {
         "employment_type",
@@ -55,6 +54,19 @@ def test_prompts_render(name: str, fields: set[str]) -> None:
     assert all(f"<{f}>" in rendered for f in fields)
     with pytest.raises(KeyError):
         loader.render(name)
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted(p for p in (PROJECT_ROOT / "prompts").rglob("*.md") if p.name != "README.md"),
+    ids=lambda p: str(p.relative_to(PROJECT_ROOT / "prompts")),
+)
+def test_every_prompt_is_a_valid_template(path: Path) -> None:
+    from string import Template
+
+    template = Template(path.read_text(encoding="utf-8"))
+    assert template.is_valid(), f"{path} has a malformed $placeholder (use $$ for a dollar sign)"
+    template.substitute({name: "x" for name in template.get_identifiers()})
 
 
 def test_prompt_loader_blocks_traversal(tmp_path: Path) -> None:
