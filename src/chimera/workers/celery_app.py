@@ -40,6 +40,10 @@ celery_app.conf.update(
             "task": "chimera.execution.sweep_stale_approvals",
             "schedule": crontab(minute="*/15"),
         },
+        "nightly-sourcing": {
+            "task": "chimera.acquisition.run_sourcing",
+            "schedule": crontab(hour=5, minute=17),
+        },
         "poll-interceptors": {
             "task": "chimera.execution.poll_all_interceptors",
             "schedule": 120.0,

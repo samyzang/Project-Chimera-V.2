@@ -64,3 +64,30 @@ async def test_submission_needs_confirmation(
     assert (await api_client.post(url, json={"confirmed": True})).status_code == 409
     missing = f"/applications/{uuid.uuid4()}/submitted"
     assert (await api_client.post(missing, json={"confirmed": True})).status_code == 404
+
+
+async def test_opportunities_listed_by_fit(
+    api_client: AsyncClient, session: AsyncSession, sent: list[tuple[str, list[str]]]
+) -> None:
+    for i, score in enumerate([40.0, 90.0, None]):
+        session.add(
+            Opportunity(
+                source="lever",
+                external_id=str(i),
+                title=f"Role {i}",
+                employment_type=EmploymentType.CONTRACT,
+                original_text="text",
+                fit_score=score,
+            )
+        )
+    await session.commit()
+    rows = (await api_client.get("/opportunities")).json()
+    assert [r["fit_score"] for r in rows] == [90.0, 40.0, None]
+    response = await api_client.patch(
+        f"/opportunities/{rows[0]['id']}", json={"status": "SHORTLISTED"}
+    )
+    assert response.json()["status"] == "SHORTLISTED"
+    shortlisted = (await api_client.get("/opportunities?status=SHORTLISTED")).json()
+    assert [r["id"] for r in shortlisted] == [rows[0]["id"]]
+    assert (await api_client.post("/sourcing/run")).status_code == 202
+    assert sent == [("chimera.acquisition.run_sourcing", [])]
