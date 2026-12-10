@@ -136,25 +136,28 @@ AI use) are enforced in code and in the database.
 
 ## Running it
 
-Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 and
-Redis 7. Docker runs all of these for you.
+**[docs/GUIDE.md](docs/GUIDE.md)** is the full operator's guide: setup, every screen,
+day-to-day workflows, and what Chimera will not do and why.
 
-### With Docker (everything)
+### On your computer, with Docker only
 
-```bash
-cp .env.example .env
-```
-
-Fill in `CHIMERA_API_TOKEN`, `CHIMERA_ANTHROPIC_API_KEY` and `HINDSIGHT_API_LLM_API_KEY` in
-`.env`, then:
+Install Docker Desktop, then from this folder:
 
 ```bash
-docker compose up -d --build
+./scripts/start.sh
 ```
 
-The API is at http://localhost:8000 (interactive docs at `/docs`), the dashboard at
-http://localhost:8000/ui/ (sign in with your `CHIMERA_API_TOKEN`), and the Hindsight
-UI at http://localhost:9999.
+On Windows, double-click `scripts/start-windows.cmd` (or run `.\scripts\start.ps1`).
+The launcher creates `.env`, generates the sign-in token and a database password,
+starts the stack, and opens the dashboard at http://localhost:8000/ui/. Put your
+`CHIMERA_ANTHROPIC_API_KEY` in `.env` and run `./scripts/start.sh update`. Other
+commands: `stop`, `status`, `logs`, `token`. Add `--with-memory` to also run the
+Hindsight memory server (UI at http://localhost:9999). The API's interactive docs
+are at http://localhost:8000/docs.
+
+The assisted form filler needs a visible browser, so it runs outside Docker:
+`uv sync --extra automation`, `uv run playwright install chromium`, then
+`uv run chimera fill "<application page URL>"`.
 
 ### Locally (for development)
 
@@ -166,7 +169,9 @@ uv sync
 cp .env.example .env
 ```
 
-Start PostgreSQL and Redis (for example `docker compose up -d postgres redis hindsight`), then:
+Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), PostgreSQL 16 and
+Redis 7. Start PostgreSQL and Redis (for example `docker compose up -d postgres redis`),
+then:
 
 ```bash
 uv run chimera migrate

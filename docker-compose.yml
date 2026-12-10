@@ -3,6 +3,11 @@ name: chimera
 x-app: &app
   build: .
   env_file: .env
+  volumes:
+    # Your professional history and engagement config, read from this folder.
+    - ./vault:/app/vault:ro
+    - ./config:/app/config:ro
+    - workspaces:/app/workspaces
   environment:
     CHIMERA_DATABASE_URL: postgresql+asyncpg://chimera:${POSTGRES_PASSWORD:-chimera}@postgres:5432/chimera
     CHIMERA_REDIS_URL: redis://redis:6379/0
@@ -74,4 +79,5 @@ services:
 
 volumes:
   pgdata:
+  workspaces:
   hindsight:
