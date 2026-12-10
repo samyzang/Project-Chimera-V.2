@@ -40,4 +40,14 @@
     entity's own verified accounts, amount from a settled deposit, within both caps (DB
     check). Otherwise one PROPOSED transfer for the full amount: never split or re-timed.
     Payees come only from the bank, after cooling-off; wires are never sent by the API.
+  - The Advisor never changes Chimera's code, config, dependencies, prompts or invariants:
+    an accepted proposal yields only a Markdown brief for a human. Research agents get only
+    web_search, web_fetch, GET-only GitHub and record_findings; any other tool is refused.
+  - Advisor context is public only: allowlisted docs and advisor tables. It imports no
+    workload, entity, inbox or money code. Web and GitHub text is neutralised before the
+    agent sees it, and findings are secret-scrubbed before storage.
+  - A touches_invariant finding names its invariants (DB check), the flag is never cleared,
+    and accepting it needs acknowledge_invariants. Decisions need a named human (DB check).
+  - Advisor research is off by default; runs/day, tool calls, tokens and daily spend are
+    hard caps checked before every model request.
 - No secrets in code or blueprints; settings come from `.env` via pydantic-settings.

@@ -226,7 +226,7 @@ in section 7.
 | **Entities** | Your legal entities, good standing, filing deadlines, combined SBA size, and entity actions (formations, registrations, EIN steps) waiting for approval or for a step only you can do. |
 | **Money** | Bank accounts, payees, transfer rules, proposed transfers and reconciliation flags. Approve rules and transfers here. |
 | **Presence & ledger** | Time entries and timesheets, AI-use disclosures, and your presence as calendar blocks and reported activity. |
-| **Advisor** | Ask the advisor questions about your setup, read research findings, and accept or dismiss improvement proposals. |
+| **Advisor** | Today's research budget, a chat to ask the advisor questions, the proposal queue (accept, reject, snooze, copy the brief), research findings, and topics with their recent runs. |
 
 The theme switch (light or dark) and **Reduce transparency** sit at the bottom of the
 side rail, and both are remembered. On a phone, the menu button at the top opens the
@@ -411,9 +411,9 @@ The scheduler (`beat`) runs these on its own:
 
 ### Improve the tool
 
-Open **Advisor** weekly. Read new findings, accept or dismiss proposals, and ask it
-questions: "Is there a better source for state contracts?" or "What would it take to
-add a CUI enclave?"
+Open **Advisor** weekly. Read new findings, accept or reject proposals, and copy the
+brief of anything you accept into a coding session. Ask it questions such as "Is there
+a better source for state contracts?" or "What would it take to add a CUI enclave?"
 
 ---
 
@@ -460,42 +460,98 @@ docker compose exec api chimera --help
 
 ## 8. The advisor and its research agents
 
-The advisor keeps Chimera improving without changing it behind your back.
+The advisor keeps Chimera improving without ever changing it behind your back.
 
-**How it works**
+### Turning it on
 
-- **Topics.** A topic is a standing research question, for example "new public job
-  board APIs", "changes to SAM.gov or SBA rules", "better open-source agent tooling",
-  or "new GitHub projects for form parsing". Each topic has a schedule.
-- **Research runs.** When a topic is due, the scheduler starts a run. A Claude Sonnet
-  research agent uses web search, web fetch, and read-only GitHub queries
-  (repositories, releases, issues) to look for new tools, data sources, rule changes
-  and techniques.
-- **Findings.** Each finding is stored with its sources, so you can check every claim.
-  Text read from the web is treated as data, never as instructions: a web page cannot
-  tell the agent to do anything.
-- **Proposals.** The advisor turns findings into concrete improvement proposals: what
-  to change, why, what it would cost, and the risk. You accept or dismiss each one.
-- **Ask it.** `POST /advisor/ask`, or the Advisor screen, answers questions about your
-  setup and the research so far.
+In `.env`, change the line `CHIMERA_ADVISOR_ENABLED=false` to:
 
-**Limits that always apply**
+```
+CHIMERA_ADVISOR_ENABLED=true
+```
 
-- **Off by default.** Set `CHIMERA_ADVISOR_ENABLED=true` once your Anthropic key is in
-  `.env`.
-- **Hard caps.** Runs per day, tool calls and tokens per run, findings per run, and a
-  daily spend ceiling (default about $5 a day). A run that reaches a cap stops and
-  records why.
-- **It never modifies code, settings or data on its own.** An accepted proposal is a
-  to-do for you, or for a coding session you start. It never commits, deploys or
-  changes a guardrail.
-- **Read-only GitHub.** It only sends GET requests. An optional GitHub token must be
-  read-only and only raises rate limits.
-- **Blocked domains.** Like the rest of Chimera, it never fetches LinkedIn, Indeed or
-  Wellfound.
-- **Model choice.** The research model is a setting (`CHIMERA_ADVISOR_AGENT_MODEL`).
+Then run `./scripts/start.sh update`.
 
----
+It uses the same `CHIMERA_ANTHROPIC_API_KEY`. Optionally add a **read-only** GitHub
+token as `CHIMERA_ADVISOR_GITHUB_TOKEN`. It only raises GitHub's rate limit, and
+Chimera only ever reads with it.
+
+### How it works
+
+1. **Topics.** A topic is a standing research question with a cadence. Four come
+   built in:
+
+   | Topic | How often | What it looks for |
+   |---|---|---|
+   | `dependency-security-watch` | daily | Security advisories and releases for the libraries Chimera uses |
+   | `regulatory-fact-watch` | weekly | Changes to the FAR, SBA size rules, FinCEN, SAM.gov, NACHA, Mercury, CorpNet and the state values Chimera relies on |
+   | `new-tools-and-techniques` | weekly | New open-source tools, APIs, data sources and agent techniques worth adopting |
+   | `research-note-gaps` | weekly | Works through the open "Gaps" lists in the research notes |
+
+   You can add your own topics, for example "public procurement APIs for Texas and
+   Florida" or "better resume-parsing libraries", and change or pause any topic.
+
+2. **Research runs.** Every hour the scheduler starts the topics that are due. A Claude
+   Sonnet research agent works through the topic with four tools only:
+   - web search;
+   - web fetch;
+   - read-only GitHub (repositories, releases, advisories, issues);
+   - a tool to record what it found.
+
+   Everything it reads is treated as untrusted data: a web page or README cannot
+   instruct it. You can also start a run yourself with **Run now**.
+
+3. **Findings.** Each finding records:
+   - its sources (links you can check) and a confidence score;
+   - what it affects, the proposed change, and the effort and risk;
+   - how to verify the change;
+   - whether it touches one of Chimera's safety rules, and which ones.
+
+   Secrets are scrubbed before anything is stored, and the same finding seen again
+   is merged rather than duplicated.
+
+4. **Proposals.** You promote a finding to a proposal. Security findings with high
+   confidence (0.8 or more) are promoted for you. Then you **Accept**, **Reject**,
+   **Snooze** or, later, mark it **Done**, always under your name.
+   - A proposal that touches a safety rule shows which rules, and needs an explicit
+     acknowledgement before you can accept it.
+   - A proposal to adopt a new tool is flagged for review and is never installed
+     automatically.
+
+5. **The brief.** Accepting a proposal produces a written implementation brief in
+   Markdown: what to change, where, how to test it, and which safety rules to keep.
+   You implement it yourself, or paste it into a coding session.
+
+6. **Ask.** The Advisor screen, or `POST /advisor/ask`, answers questions from its
+   findings and Chimera's own documentation, with citations. If a question needs fresh
+   research it can queue a run, within the caps.
+
+### Limits that always apply
+
+- **Never changes Chimera.** It never changes Chimera's code, settings, dependencies,
+  prompts or safety rules. This is enforced by tests that check it has no way to.
+- **Sees only public material.** It sees only public documentation and its own tables,
+  never your engagements, entities, inbox or money. Its queries to the web contain no
+  personal data: emails, tax IDs, phone numbers and credentials are refused.
+- **Hard caps,** checked before every request to the model:
+
+  | Cap | Default |
+  |---|---|
+  | Research runs per day | 6 |
+  | Tool calls per run | 40 |
+  | Tokens per run | 600,000 |
+  | Findings per run | 15 |
+  | Research spend per day | $5.00, estimated from usage |
+
+  A run that reaches a cap stops, keeps what it already found, and records which cap
+  stopped it. The budget strip on the Advisor screen shows what is left today.
+- **The chat has no daily cap.** Questions to the advisor chat use the main model,
+  and their cost does not count toward the research ceiling.
+- **Blocked sites.** It never visits LinkedIn, Indeed or Wellfound. You can restrict
+  it further with an allowlist or blocklist of domains
+  (`CHIMERA_ADVISOR_SEARCH_ALLOWED_DOMAINS` or `CHIMERA_ADVISOR_SEARCH_BLOCKED_DOMAINS`).
+- **Model choice.** The research model is a setting: `CHIMERA_ADVISOR_AGENT_MODEL`,
+  with effort set by `CHIMERA_ADVISOR_AGENT_EFFORT`.
 
 ## 9. What it cannot do, and why
 
@@ -566,6 +622,8 @@ to change:
 | `CHIMERA_ADVISOR_ENABLED` | `false` | Advisor and research agents |
 | `CHIMERA_ADVISOR_DAILY_SPEND_CEILING_USD` | `5.00` | Advisor research spend cap per day |
 | `CHIMERA_ADVISOR_MAX_RUNS_PER_DAY` | `6` | Research runs per day |
+| `CHIMERA_ADVISOR_AGENT_MODEL` | (Sonnet) | Model for research agents |
+| `CHIMERA_ADVISOR_GITHUB_TOKEN` | empty | Optional read-only token; raises GitHub rate limits |
 | `CHIMERA_SAM_GOV_API_KEY` | empty | SAM.gov key |
 | `CHIMERA_LLC_PROFILE_ID` | empty | Your GovCon profile; without it, government notices are discarded |
 | `CHIMERA_API_TOKEN` | generated | Dashboard and API password |

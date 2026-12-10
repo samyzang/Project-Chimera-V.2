@@ -40,6 +40,10 @@ AI use) are enforced in code and in the database.
         foreign-qualify or form) → you approve → filing order → EIN → bank → SAM.gov
         → compliance calendar; deposits → tax reserve under your rules; everything
         else → a transfer you approve
+
+ [7] Advisor ── scheduled research agents (web search/fetch, read-only GitHub) →
+        sourced findings → proposals you accept or reject → a written brief for you
+        to implement; ask it questions at any time. It never changes Chimera itself.
 ```
 
 | Package | What it does |
@@ -53,7 +57,8 @@ AI use) are enforced in code and in the database.
 | `chimera.api` | Module 5: FastAPI Command Center, and the dashboard at `/ui` |
 | `chimera.entities` | Module 6: affiliation register, entity planner, filings and human checklists, compliance calendar, good standing, combined SBA size |
 | `chimera.treasury` | Module 6: bank accounts, payees, transfer rules, transfers, Mercury client, reconciliation |
-| `frontend/` | Dashboard (Vue 3, Vite, Tabler), built into `frontend/dist` |
+| `chimera.advisor` | Module 7: research topics, budgeted research agents, findings, proposals, advisor chat |
+| `frontend/` | Dashboard (Vue 3, Vite; design system in `frontend/DESIGN.md`), built into `frontend/dist` |
 | `chimera.integrations` | Hindsight memory (policy-checked retains) |
 | `chimera.workers` | Celery app and beat schedule |
 | `prompts/` | Every LLM prompt, as `string.Template` Markdown |
@@ -126,6 +131,11 @@ AI use) are enforced in code and in the database.
   draws, third parties, wires, over a cap) waits for your approval as one transfer for
   the full amount. Payees come only from the bank's own app and wait out a cooling-off
   period. Each transfer runs once.
+- **The advisor proposes; you decide.** Research agents only read: web search, web
+  fetch and GET-only GitHub. What they read is treated as untrusted data, and they see
+  only public documentation, never engagement, entity or money data. An accepted
+  proposal produces a written brief; nothing is applied automatically. Research is off
+  by default and capped by runs, tool calls, tokens and dollars per day.
 - **Lessons need corroboration.** A reviewer's edit becomes a lesson in memory only
   once corrections from 3 separate tasks agree, so one bad edit cannot poison drafts.
 - **The API is locked by default.** Every call except `/health` needs the bearer token
@@ -251,6 +261,7 @@ Interactive documentation is at `/docs` when the server runs.
 | Entities | `GET/POST /entities`, `GET /entities/{id}`, `GET /entities/{id}/standing`, `POST /entities/{id}/size`, `POST /entities/{id}/ein`, `POST /entities/{id}/ein/verify`, `POST /entities/{id}/llc-profile`, `GET /entities/size/aggregate`, `POST /entities/register-review`, `GET/POST /entities/plan/{opportunity_id}` |
 | Entity actions | `GET /entities/actions`, `GET /entities/actions/{id}`, `POST /entities/actions/{id}/approve`, `POST /entities/actions/{id}/reject`, `POST /entities/actions/{id}/steps/{step_id}/confirm`, `GET /entities/deadlines`, `POST /entities/deadlines/{id}/done`, `GET/POST /entities/{id}/intercompany-agreements` |
 | Treasury | `GET/POST /treasury/accounts`, `POST /treasury/accounts/{id}/verify`, `GET /treasury/payees`, `POST /treasury/payees/{id}/link`, `GET/POST /treasury/rules`, `POST /treasury/rules/{id}/approve`, `POST /treasury/rules/{id}/pause`, `GET/POST /treasury/transfers`, `POST /treasury/transfers/{id}/approve`, `POST /treasury/transfers/{id}/reject`, `POST /treasury/owner-draws`, `GET /treasury/flags` |
+| Advisor | `GET /advisor/budget`, `GET/POST /advisor/topics`, `GET/PATCH/DELETE /advisor/topics/{id}`, `GET/POST /advisor/runs`, `GET /advisor/runs/{id}`, `GET /advisor/findings`, `GET /advisor/findings/{id}`, `POST /advisor/findings/{id}/promote`, `GET /advisor/proposals`, `GET /advisor/proposals/{id}`, `POST /advisor/proposals/{id}/decision`, `GET /advisor/proposals/{id}/brief`, `POST /advisor/ask`, `GET /advisor/threads`, `GET /advisor/threads/{id}` |
 | Swarms | `GET /swarm/{workload_id}/versions`, `POST /swarm/versions/{id}/approve`, `POST /swarm/{workload_id}/recompile` |
 | Time and disclosure | `GET/POST /time-entries`, `GET /workloads/{id}/timesheet`, `GET/POST /disclosures` |
 | Presence | `POST /presence/activity`, `GET /presence` |
@@ -262,7 +273,8 @@ Interactive documentation is at `/docs` when the server runs.
 nightly, polls inboxes every 2 minutes, expires stale approvals and polls bank
 accounts every 15 minutes, polls formation orders twice an hour, and sweeps entity
 deadlines and reconciles transfers daily. A shortlisted opportunity, or a new
-workload, queues an entity plan.
+workload, queues an entity plan. With the advisor enabled, it queues due research
+topics hourly, within the daily run and spend caps.
 
 ## Not built yet
 
