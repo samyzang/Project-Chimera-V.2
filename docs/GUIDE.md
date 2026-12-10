@@ -228,7 +228,11 @@ in section 7.
 | **Presence & ledger** | Time entries and timesheets, AI-use disclosures, and your presence as calendar blocks and reported activity. |
 | **Advisor** | Ask the advisor questions about your setup, read research findings, and accept or dismiss improvement proposals. |
 
-Light and dark themes are in the header.
+The theme switch (light or dark) and **Reduce transparency** sit at the bottom of the
+side rail, and both are remembered. On a phone, the menu button at the top opens the
+same navigation. Status is always shown in words, never by colour alone, and the glass
+effects switch off when your system asks for reduced motion, reduced transparency or
+more contrast.
 
 ---
 
