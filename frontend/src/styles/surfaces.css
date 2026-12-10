@@ -1,0 +1,98 @@
+/*
+ * Glass surface tiers (DESIGN.md, "Glass surface tiers").
+ *   .glass-chrome  tier 1: blurred. Fixed or sticky chrome and overlays only.
+ *   .glass-panel   tier 2: translucent, no blur. Cards and toolbars.
+ *   .sheet         tier 3: almost opaque. Dense content.
+ * Never put .glass-chrome inside another .glass-chrome.
+ */
+
+.glass-chrome,
+.glass-panel {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  box-shadow:
+    0 0 0 1px var(--edge),
+    var(--inner-glow),
+    var(--elev-2);
+}
+
+.glass-chrome {
+  background: var(--tier1);
+  -webkit-backdrop-filter: blur(var(--blur-chrome)) saturate(170%);
+  backdrop-filter: blur(var(--blur-chrome)) saturate(170%);
+}
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glass-chrome {
+    background: var(--tier1-fallback);
+  }
+}
+
+.glass-panel {
+  background: var(--tier2);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    var(--inner-glow),
+    var(--elev-1);
+}
+
+/* The specular rim: bright where light strikes the top-left edge, fading to
+ * clear along the sides, a faint catch again at the bottom-right. Drawn as a
+ * 1px masked ring so it never tints the pane itself. */
+.glass-chrome::before,
+.glass-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    150deg,
+    var(--rim-hi) 0%,
+    var(--rim-mid) 32%,
+    transparent 55%,
+    var(--rim-mid) 80%,
+    var(--rim-lo) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.sheet {
+  background: var(--sheet);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+}
+
+.sheet-sunken {
+  background: var(--sheet-sunken);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+}
+
+@media (prefers-contrast: more) {
+  .glass-chrome,
+  .glass-panel {
+    box-shadow:
+      0 0 0 1px var(--border-control),
+      var(--elev-1);
+  }
+
+  .glass-chrome::before,
+  .glass-panel::before {
+    display: none;
+  }
+}
+
+:root[data-transparency='reduced'] .glass-chrome::before,
+:root[data-transparency='reduced'] .glass-panel::before {
+  opacity: 0.5;
+}

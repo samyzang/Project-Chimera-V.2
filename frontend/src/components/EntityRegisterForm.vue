@@ -6,6 +6,7 @@ import type { EntityIn, LegalEntity, LLCProfile } from '../api/types'
 import { ENTITY_TYPES, REGISTERABLE_ENTITY_STATUSES, TAX_CLASSIFICATIONS } from '../api/types'
 import { humanize } from '../lib/format'
 import { useAction } from '../lib/useAsync'
+import UiNotice from './UiNotice.vue'
 
 defineProps<{ llcProfiles: LLCProfile[] }>()
 const emit = defineEmits<{ created: [entity: LegalEntity]; cancel: [] }>()
@@ -72,66 +73,66 @@ async function submit(): Promise<void> {
     </p>
     <div class="row g-3">
       <div class="col-md-8">
-        <label class="form-label required" for="en-name">Legal name</label>
-        <input id="en-name" v-model="form.legal_name" class="form-control" :class="{ 'is-invalid': form.legal_name && problems.legal_name }" placeholder="Acme Consulting LLC" />
+        <label class="field-label required" for="en-name">Legal name</label>
+        <input id="en-name" v-model="form.legal_name" class="input" :class="{ 'is-invalid': form.legal_name && problems.legal_name }" placeholder="Acme Consulting LLC" />
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="en-status">Status</label>
-        <select id="en-status" v-model="form.status" class="form-select">
+        <label class="field-label" for="en-status">Status</label>
+        <select id="en-status" v-model="form.status" class="select">
           <option v-for="s in REGISTERABLE_ENTITY_STATUSES" :key="s" :value="s">{{ humanize(s) }}</option>
         </select>
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="en-type">Type</label>
-        <select id="en-type" v-model="form.entity_type" class="form-select">
+        <label class="field-label" for="en-type">Type</label>
+        <select id="en-type" v-model="form.entity_type" class="select">
           <option v-for="t in ENTITY_TYPES" :key="t" :value="t">{{ t === 'LLC' ? 'LLC' : humanize(t) }}</option>
         </select>
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="en-tax">Tax classification</label>
-        <select id="en-tax" v-model="form.tax_classification" class="form-select">
+        <label class="field-label" for="en-tax">Tax classification</label>
+        <select id="en-tax" v-model="form.tax_classification" class="select">
           <option v-for="t in TAX_CLASSIFICATIONS" :key="t" :value="t">{{ humanize(t) }}</option>
         </select>
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="en-formed">Formed on</label>
-        <input id="en-formed" v-model="form.formed_on" type="date" class="form-control" />
+        <label class="field-label" for="en-formed">Formed on</label>
+        <input id="en-formed" v-model="form.formed_on" type="date" class="input" />
       </div>
       <div class="col-md-4">
-        <label class="form-label required" for="en-state">Formation state</label>
-        <input id="en-state" v-model="form.formation_state" class="form-control text-uppercase" maxlength="2" :class="{ 'is-invalid': form.formation_state && problems.formation_state }" placeholder="DE" />
-        <div class="invalid-feedback">{{ problems.formation_state }}</div>
+        <label class="field-label required" for="en-state">Formation state</label>
+        <input id="en-state" v-model="form.formation_state" class="input text-uppercase" maxlength="2" :class="{ 'is-invalid': form.formation_state && problems.formation_state }" placeholder="DE" />
+        <div class="field-error">{{ problems.formation_state }}</div>
       </div>
       <div class="col-md-8">
-        <label class="form-label" for="en-foreign">Foreign-qualified in</label>
-        <input id="en-foreign" v-model="form.foreign_qualified_states" class="form-control text-uppercase" :class="{ 'is-invalid': problems.foreign }" placeholder="CA, NY" />
-        <div class="invalid-feedback">{{ problems.foreign }}</div>
+        <label class="field-label" for="en-foreign">Foreign-qualified in</label>
+        <input id="en-foreign" v-model="form.foreign_qualified_states" class="input text-uppercase" :class="{ 'is-invalid': problems.foreign }" placeholder="CA, NY" />
+        <div class="field-error">{{ problems.foreign }}</div>
       </div>
       <div class="col-md-8">
-        <label class="form-label" for="en-dba">Assumed names (DBAs)</label>
-        <input id="en-dba" v-model="form.dba_names" class="form-control" placeholder="Comma-separated" />
+        <label class="field-label" for="en-dba">Assumed names (DBAs)</label>
+        <input id="en-dba" v-model="form.dba_names" class="input" placeholder="Comma-separated" />
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="en-ein">EIN</label>
-        <input id="en-ein" v-model="form.ein" class="form-control mono" :class="{ 'is-invalid': problems.ein }" placeholder="12-3456789" />
-        <div class="invalid-feedback">{{ problems.ein }}</div>
-        <div class="form-hint">Counts only after you verify it against the IRS letter.</div>
+        <label class="field-label" for="en-ein">EIN</label>
+        <input id="en-ein" v-model="form.ein" class="input mono" :class="{ 'is-invalid': problems.ein }" placeholder="12-3456789" />
+        <div class="field-error">{{ problems.ein }}</div>
+        <div class="field-hint">Counts only after you verify it against the IRS letter.</div>
       </div>
       <div class="col-md-8">
-        <label class="form-label" for="en-llc">SAM profile (LLC profile)</label>
-        <select id="en-llc" v-model="form.llc_profile_id" class="form-select">
+        <label class="field-label" for="en-llc">SAM profile (LLC profile)</label>
+        <select id="en-llc" v-model="form.llc_profile_id" class="select">
           <option value="">None</option>
           <option v-for="p in llcProfiles" :key="p.id" :value="p.id">{{ p.entity_name }} &middot; UEI {{ p.uei }}</option>
         </select>
       </div>
       <div class="col-md-4 d-flex align-items-end">
-        <label class="form-check mb-2">
-          <input v-model="form.govcon_intended" type="checkbox" class="form-check-input" />
-          <span class="form-check-label">Will bid on government work</span>
+        <label class="check mb-2">
+          <input v-model="form.govcon_intended" type="checkbox" class="check-input" />
+          <span class="check-label">Will bid on government work</span>
         </label>
       </div>
     </div>
-    <div v-if="action.error.value" class="alert alert-danger mt-3 mb-0" role="alert">{{ action.error.value }}</div>
+    <UiNotice v-if="action.error.value" tone="danger" class="mt-3 mb-0" role="alert">{{ action.error.value }}</UiNotice>
     <div class="d-flex justify-content-end gap-2 mt-3">
       <button type="button" class="btn" @click="emit('cancel')">Cancel</button>
       <button type="submit" class="btn btn-primary" :disabled="Object.keys(problems).length > 0 || action.busy.value">Register entity</button>

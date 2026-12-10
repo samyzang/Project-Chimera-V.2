@@ -3,6 +3,7 @@
 // the swarm screen. securityLevel 'strict' keeps labels as text.
 import { onMounted, ref, watch } from 'vue'
 import { theme } from '../lib/theme'
+import UiNotice from './UiNotice.vue'
 
 const props = defineProps<{ source: string }>()
 const svg = ref('')
@@ -35,10 +36,10 @@ watch([() => props.source, theme], render)
 
 <template>
   <div>
-    <div v-if="error" class="alert alert-warning">
+    <UiNotice v-if="error" tone="warning">
       The diagram could not be rendered: {{ error }}
       <pre class="mt-2 mb-0 small">{{ source }}</pre>
-    </div>
+    </UiNotice>
     <div v-else-if="!svg" class="text-secondary small p-3">Rendering diagram&hellip;</div>
     <!-- mermaid output with securityLevel 'strict' is sanitized SVG. -->
     <div v-else class="mermaid-graph" v-html="svg"></div>

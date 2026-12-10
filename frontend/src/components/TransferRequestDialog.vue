@@ -110,15 +110,15 @@ async function submit(name: string): Promise<void> {
     </p>
     <div class="row g-3">
       <div class="col-md-6">
-        <label class="form-label required" for="tr-e">Paying entity</label>
-        <select id="tr-e" v-model="form.entity_id" class="form-select" @change="onEntityChange">
+        <label class="field-label required" for="tr-e">Paying entity</label>
+        <select id="tr-e" v-model="form.entity_id" class="select" @change="onEntityChange">
           <option value="" disabled>Choose</option>
           <option v-for="e in entities" :key="e.id" :value="e.id">{{ e.legal_name }}</option>
         </select>
       </div>
       <div class="col-md-6">
-        <label class="form-label required" for="tr-f">From account</label>
-        <select id="tr-f" v-model="form.from_account_id" class="form-select" :disabled="!form.entity_id">
+        <label class="field-label required" for="tr-f">From account</label>
+        <select id="tr-f" v-model="form.from_account_id" class="select" :disabled="!form.entity_id">
           <option value="" disabled>Choose</option>
           <option v-for="a in sources" :key="a.id" :value="a.id">{{ accountLabel(a) }}{{ a.verified_at ? '' : ' (not verified)' }}</option>
         </select>
@@ -133,43 +133,43 @@ async function submit(name: string): Promise<void> {
         </div>
       </div>
       <div v-if="mode === 'draw' || form.destination === 'payee'" class="col-md-6">
-        <label class="form-label required" for="tr-p">Payee</label>
-        <select id="tr-p" v-model="form.payee_id" class="form-select" :disabled="!form.entity_id">
+        <label class="field-label required" for="tr-p">Payee</label>
+        <select id="tr-p" v-model="form.payee_id" class="select" :disabled="!form.entity_id">
           <option value="" disabled>Choose</option>
           <option v-for="p in payeesOfEntity" :key="p.id" :value="p.id">{{ p.name }}</option>
         </select>
-        <div v-if="form.entity_id && !payeesOfEntity.length" class="form-hint">
+        <div v-if="form.entity_id && !payeesOfEntity.length" class="field-hint">
           No payee for this entity. Create it in the bank&rsquo;s app; Chimera cannot.
         </div>
       </div>
       <div v-else class="col-md-6">
-        <label class="form-label required" for="tr-t">To account</label>
-        <select id="tr-t" v-model="form.to_account_id" class="form-select" :disabled="!form.from_account_id">
+        <label class="field-label required" for="tr-t">To account</label>
+        <select id="tr-t" v-model="form.to_account_id" class="select" :disabled="!form.from_account_id">
           <option value="" disabled>Choose</option>
           <option v-for="a in targets" :key="a.id" :value="a.id">{{ entityName(a.entity_id) }} &middot; {{ accountLabel(a) }}</option>
         </select>
       </div>
       <div class="col-md-3">
-        <label class="form-label required" for="tr-a">Amount (USD)</label>
-        <input id="tr-a" v-model="form.amount" class="form-control" inputmode="decimal" placeholder="1500.00" />
+        <label class="field-label required" for="tr-a">Amount (USD)</label>
+        <input id="tr-a" v-model="form.amount" class="input" inputmode="decimal" placeholder="1500.00" />
       </div>
       <div class="col-md-3">
-        <label class="form-label" for="tr-r">Rail</label>
-        <select id="tr-r" v-model="form.rail" class="form-select">
+        <label class="field-label" for="tr-r">Rail</label>
+        <select id="tr-r" v-model="form.rail" class="select">
           <option v-for="r in RAILS" :key="r" :value="r">{{ r === 'INTERNAL' ? 'Internal (same bank)' : r }}</option>
           <option value="WIRE" disabled>Wire (send it in the bank)</option>
         </select>
       </div>
       <div v-if="mode === 'transfer'" class="col-md-6">
-        <label class="form-label" for="tr-c">Legal character</label>
-        <select id="tr-c" v-model="form.character" class="form-select">
+        <label class="field-label" for="tr-c">Legal character</label>
+        <select id="tr-c" v-model="form.character" class="select">
           <option v-for="c in CHARACTERS" :key="c" :value="c">{{ humanize(c) }}</option>
         </select>
-        <div class="form-hint">Money to another of your entities must be intercompany, with a signed agreement on both sides.</div>
+        <div class="field-hint">Money to another of your entities must be intercompany, with a signed agreement on both sides.</div>
       </div>
       <div class="col-12">
-        <label class="form-label" for="tr-why">Reason</label>
-        <input id="tr-why" v-model="form.reason" class="form-control" maxlength="2000" placeholder="What it is for, for the record" />
+        <label class="field-label" for="tr-why">Reason</label>
+        <input id="tr-why" v-model="form.reason" class="input" maxlength="2000" placeholder="What it is for, for the record" />
       </div>
     </div>
   </NameConfirmDialog>

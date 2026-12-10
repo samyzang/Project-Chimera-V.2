@@ -12,6 +12,7 @@ import {
 } from '../api/types'
 import { humanize } from '../lib/format'
 import { useAction } from '../lib/useAsync'
+import UiNotice from './UiNotice.vue'
 
 const props = defineProps<{
   initial?: Partial<WorkloadCreate>
@@ -93,37 +94,37 @@ async function submit(): Promise<void> {
   <form @submit.prevent="submit">
     <div class="row g-3">
       <div class="col-md-6">
-        <label class="form-label required" for="wc-company">Company</label>
-        <input id="wc-company" v-model="form.company" class="form-control" maxlength="255" required />
+        <label class="field-label required" for="wc-company">Company</label>
+        <input id="wc-company" v-model="form.company" class="input" maxlength="255" required />
       </div>
       <div class="col-md-6">
-        <label class="form-label required" for="wc-role">Role</label>
-        <input id="wc-role" v-model="form.role" class="form-control" maxlength="255" required />
+        <label class="field-label required" for="wc-role">Role</label>
+        <input id="wc-role" v-model="form.role" class="input" maxlength="255" required />
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="wc-type">Employment type</label>
-        <select id="wc-type" v-model="form.employment_type" class="form-select">
+        <label class="field-label" for="wc-type">Employment type</label>
+        <select id="wc-type" v-model="form.employment_type" class="select">
           <option v-for="t in EMPLOYMENT_TYPES" :key="t" :value="t">{{ t }}</option>
         </select>
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="wc-status">Status</label>
-        <select id="wc-status" v-model="form.status" class="form-select">
+        <label class="field-label" for="wc-status">Status</label>
+        <select id="wc-status" v-model="form.status" class="select">
           <option v-for="s in WORKLOAD_STATUSES" :key="s" :value="s">{{ humanize(s) }}</option>
         </select>
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="wc-llc">LLC profile</label>
-        <select id="wc-llc" v-model="form.llc_profile_id" class="form-select">
+        <label class="field-label" for="wc-llc">LLC profile</label>
+        <select id="wc-llc" v-model="form.llc_profile_id" class="select">
           <option value="">None</option>
           <option v-for="p in llcProfiles" :key="p.id" :value="p.id">{{ p.entity_name }}</option>
         </select>
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="wc-comp">Compensation</label>
+        <label class="field-label" for="wc-comp">Compensation</label>
         <div class="input-group">
-          <input id="wc-comp" v-model="form.compensation_amount" class="form-control" inputmode="decimal" placeholder="Amount" />
-          <select v-model="form.compensation_unit" class="form-select" aria-label="Per">
+          <input id="wc-comp" v-model="form.compensation_amount" class="input" inputmode="decimal" placeholder="Amount" />
+          <select v-model="form.compensation_unit" class="select" aria-label="Per">
             <option value="">per&hellip;</option>
             <option value="hour">hour</option>
             <option value="month">month</option>
@@ -133,16 +134,16 @@ async function submit(): Promise<void> {
         </div>
       </div>
       <div class="col-md-2">
-        <label class="form-label" for="wc-cur">Currency</label>
-        <input id="wc-cur" v-model="form.currency" class="form-control" maxlength="3" />
+        <label class="field-label" for="wc-cur">Currency</label>
+        <input id="wc-cur" v-model="form.currency" class="input" maxlength="3" />
       </div>
       <div class="col-md-3">
-        <label class="form-label" for="wc-tz">Timezone</label>
-        <input id="wc-tz" v-model="form.timezone" class="form-control" placeholder="America/New_York" />
+        <label class="field-label" for="wc-tz">Timezone</label>
+        <input id="wc-tz" v-model="form.timezone" class="input" placeholder="America/New_York" />
       </div>
       <div class="col-md-3">
-        <label class="form-label" for="wc-hours">Hours / week</label>
-        <input id="wc-hours" v-model.number="form.expected_weekly_hours" type="number" min="0" max="168" class="form-control" />
+        <label class="field-label" for="wc-hours">Hours / week</label>
+        <input id="wc-hours" v-model.number="form.expected_weekly_hours" type="number" min="0" max="168" class="input" />
       </div>
     </div>
 
@@ -153,43 +154,43 @@ async function submit(): Promise<void> {
     </p>
     <div class="row g-3">
       <div class="col-md-4">
-        <label class="form-label" for="wc-ai">AI-use policy</label>
-        <select id="wc-ai" v-model="form.ai_use_policy" class="form-select">
+        <label class="field-label" for="wc-ai">AI-use policy</label>
+        <select id="wc-ai" v-model="form.ai_use_policy" class="select">
           <option v-for="p in AI_USE_POLICIES" :key="p" :value="p">{{ humanize(p) }}</option>
         </select>
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="wc-dc">Data class</label>
-        <select id="wc-dc" v-model="form.data_class" class="form-select" title="Default: FCI for GovCon, otherwise Public">
+        <label class="field-label" for="wc-dc">Data class</label>
+        <select id="wc-dc" v-model="form.data_class" class="select" title="Default: FCI for GovCon, otherwise Public">
           <option value="">Default</option>
           <option v-for="d in DATA_CLASSES" :key="d" :value="d">{{ d }}</option>
         </select>
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="wc-pay">Pay basis</label>
-        <select id="wc-pay" v-model="form.pay_basis" class="form-select">
+        <label class="field-label" for="wc-pay">Pay basis</label>
+        <select id="wc-pay" v-model="form.pay_basis" class="select">
           <option v-for="p in PAY_BASES" :key="p" :value="p">{{ humanize(p) }}</option>
         </select>
       </div>
       <div class="col-md-8">
-        <label class="form-label" for="wc-tools">Approved AI tools</label>
-        <input id="wc-tools" v-model="form.approved_ai_tools" class="form-control" placeholder="Comma-separated" />
+        <label class="field-label" for="wc-tools">Approved AI tools</label>
+        <input id="wc-tools" v-model="form.approved_ai_tools" class="input" placeholder="Comma-separated" />
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="wc-jur">Jurisdiction</label>
-        <input id="wc-jur" v-model="form.jurisdiction" class="form-control" placeholder="US, DE, US-CA" />
+        <label class="field-label" for="wc-jur">Jurisdiction</label>
+        <input id="wc-jur" v-model="form.jurisdiction" class="input" placeholder="US, DE, US-CA" />
       </div>
       <div class="col-12 d-flex flex-wrap gap-4">
-        <label class="form-check mb-0"><input v-model="form.government_funded" type="checkbox" class="form-check-input" /><span class="form-check-label">Government funded</span></label>
-        <label class="form-check mb-0"><input v-model="form.exclusivity_clause" type="checkbox" class="form-check-input" /><span class="form-check-label">Exclusivity clause</span></label>
-        <label class="form-check mb-0"><input v-model="form.disclosure_required" type="checkbox" class="form-check-input" /><span class="form-check-label">AI disclosure required</span></label>
-        <label class="form-check mb-0"><input v-model="form.allow_cloud_llm" type="checkbox" class="form-check-input" /><span class="form-check-label">Cloud models allowed</span></label>
+        <label class="check mb-0"><input v-model="form.government_funded" type="checkbox" class="check-input" /><span class="check-label">Government funded</span></label>
+        <label class="check mb-0"><input v-model="form.exclusivity_clause" type="checkbox" class="check-input" /><span class="check-label">Exclusivity clause</span></label>
+        <label class="check mb-0"><input v-model="form.disclosure_required" type="checkbox" class="check-input" /><span class="check-label">AI disclosure required</span></label>
+        <label class="check mb-0"><input v-model="form.allow_cloud_llm" type="checkbox" class="check-input" /><span class="check-label">Cloud models allowed</span></label>
       </div>
     </div>
 
-    <div v-if="validation || action.error.value" class="alert alert-danger mt-3 mb-0" role="alert">
+    <UiNotice v-if="validation || action.error.value" tone="danger" class="mt-3 mb-0" role="alert">
       {{ validation ?? action.error.value }}
-    </div>
+    </UiNotice>
     <div class="d-flex justify-content-end gap-2 mt-4">
       <button type="button" class="btn" @click="emit('cancel')">Cancel</button>
       <button type="submit" class="btn btn-primary" :disabled="action.busy.value">

@@ -1,0 +1,71 @@
+/* Small screen-specific pieces that are still token-only. */
+
+.pill-lg {
+  min-height: 32px;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--text-md);
+}
+
+.fit-score {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.h3 {
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+/* The human checklist on an entity action. */
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  background: var(--sheet-solid);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+}
+
+.step + .step {
+  border-top: 1px solid var(--hairline);
+}
+
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+@media (max-width: 575.98px) {
+  .step {
+    grid-template-columns: auto 1fr;
+  }
+
+  .step-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+/* A transfer that would exceed a cap: one transfer, full amount, needs you. */
+.over-cap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  color: var(--danger-text);
+  font-weight: var(--weight-medium);
+}
+.over-cap .pill { gap: 4px; }

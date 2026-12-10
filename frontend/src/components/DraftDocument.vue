@@ -21,28 +21,28 @@ function period(start: string, end?: string | null): string {
 </script>
 
 <template>
-  <div v-if="!readable" class="card-body">
+  <div v-if="!readable" class="panel-body">
     <p class="text-secondary small">This draft is not in the expected shape, so it is shown as stored.</p>
-    <pre class="draft-text border rounded p-3 mb-0">{{ JSON.stringify(draft, null, 2) }}</pre>
+    <pre class="draft-text p-3 mb-0">{{ JSON.stringify(draft, null, 2) }}</pre>
   </div>
   <template v-else>
-    <div class="card-header">
-      <ul class="nav nav-tabs card-header-tabs">
-        <li class="nav-item">
-          <a href="#" class="nav-link" :class="{ active: tab === 'resume' }" @click.prevent="tab = 'resume'">Resume</a>
+    <div class="panel-header">
+      <ul class="tabs tabs-inline">
+        <li>
+          <a href="#" class="tab" :class="{ active: tab === 'resume' }" @click.prevent="tab = 'resume'">Resume</a>
         </li>
-        <li class="nav-item">
-          <a href="#" class="nav-link" :class="{ active: tab === 'letter' }" @click.prevent="tab = 'letter'">Cover letter</a>
+        <li>
+          <a href="#" class="tab" :class="{ active: tab === 'letter' }" @click.prevent="tab = 'letter'">Cover letter</a>
         </li>
-        <li class="nav-item">
-          <a href="#" class="nav-link" :class="{ active: tab === 'claims' }" @click.prevent="tab = 'claims'">
-            Claims <span class="badge bg-secondary-lt ms-1">{{ claims.length }}</span>
+        <li>
+          <a href="#" class="tab" :class="{ active: tab === 'claims' }" @click.prevent="tab = 'claims'">
+            Claims <span class="pill tone-neutral ms-1">{{ claims.length }}</span>
           </a>
         </li>
       </ul>
     </div>
 
-    <div v-if="tab === 'resume'" class="card-body doc-page" data-test="resume">
+    <div v-if="tab === 'resume'" class="panel-body doc-page" data-test="resume">
       <template v-if="resume">
         <h3 class="mb-1">{{ resume.full_name }}</h3>
         <div class="text-secondary small">
@@ -91,7 +91,7 @@ function period(start: string, end?: string | null): string {
       <div v-else class="text-secondary">This draft has no resume.</div>
     </div>
 
-    <div v-else-if="tab === 'letter'" class="card-body doc-page" data-test="cover-letter">
+    <div v-else-if="tab === 'letter'" class="panel-body doc-page" data-test="cover-letter">
       <template v-if="letter">
         <div class="mb-3">
           <strong>{{ letter.full_name }}</strong>
@@ -105,18 +105,18 @@ function period(start: string, end?: string | null): string {
       <div v-else class="text-secondary">This draft has no cover letter.</div>
     </div>
 
-    <div v-else class="card-body">
+    <div v-else class="panel-body">
       <p class="text-secondary small">
         Every factual statement cites the verified vault facts behind it. A draft with an
         unsupported claim is refused before it reaches you.
       </p>
       <div v-if="!claims.length" class="text-secondary">No claims recorded.</div>
-      <div v-for="(c, i) in claims" :key="i" class="border-bottom py-2 small">
+      <div v-for="(c, i) in claims" :key="i" class="py-2 small">
         <div>{{ c.text }}</div>
         <div class="mt-1">
-          <span v-for="f in c.fact_ids" :key="f" class="badge bg-secondary-lt me-1 mono">{{ f }}</span>
-          <span v-if="!c.fact_ids.length" class="badge bg-red-lt">No fact cited</span>
-          <span v-if="c.denies_outside_work" class="badge bg-red-lt">Denies outside work</span>
+          <span v-for="f in c.fact_ids" :key="f" class="pill tone-neutral me-1 mono">{{ f }}</span>
+          <span v-if="!c.fact_ids.length" class="pill tone-danger">No fact cited</span>
+          <span v-if="c.denies_outside_work" class="pill tone-danger">Denies outside work</span>
         </div>
       </div>
     </div>
