@@ -5,6 +5,7 @@ import vue from '@vitejs/plugin-vue'
 // The API mounts its routes at the root (no /api prefix), so in dev every
 // top-level API path is proxied to the FastAPI server and /ui stays with Vite.
 const API_PATHS = [
+  '/advisor',
   '/applications',
   '/approvals',
   '/approve',

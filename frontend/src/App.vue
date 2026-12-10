@@ -24,6 +24,7 @@ const nav: { to: `/${IconName}`; label: string }[] = [
   { to: '/money', label: 'Money' },
   { to: '/swarm', label: 'Swarm' },
   { to: '/presence', label: 'Presence & ledger' },
+  { to: '/advisor', label: 'Advisor' },
 ]
 
 function countFor(to: string): { value: number; label: string } | null {
