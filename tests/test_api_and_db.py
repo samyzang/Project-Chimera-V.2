@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from chimera.core.enums import (
     ApplicationStatus,
+    DataClass,
     EmploymentType,
     TaskStatus,
     WorkloadStatus,
@@ -22,6 +23,7 @@ from chimera.db.models import (
     LLCComplianceProfile,
     SwarmConfig,
     TaskQueue,
+    TimeEntry,
     WorkloadProfile,
 )
 
@@ -95,9 +97,10 @@ async def test_unified_inbox(api_client: AsyncClient, session: AsyncSession) -> 
 async def test_approve_flow(
     api_client: AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    queued: list[str] = []
+    queued: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(
-        "chimera.api.routes.execute_approved_task.delay", lambda task_id: queued.append(task_id)
+        "chimera.api.deps.celery_app.send_task",
+        lambda name, args: queued.append((name, args)),
     )
     w = await make_workload(session)
     task = TaskQueue(
@@ -114,7 +117,7 @@ async def test_approve_flow(
     )
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "APPROVED"
-    assert queued == [str(task.id)]
+    assert queued == [("chimera.execution.execute_approved", [str(task.id)])]
 
     await session.refresh(task)
     assert task.human_approved
@@ -132,19 +135,103 @@ async def test_recompile_queues_job(
     class Job:
         id = "job-1"
 
-    monkeypatch.setattr("chimera.api.routes.recompile_swarm_job.delay", lambda _: Job())
+    sent: list[tuple[str, list[str]]] = []
+
+    def fake_send(name: str, args: list[str]) -> Job:
+        sent.append((name, args))
+        return Job()
+
+    monkeypatch.setattr("chimera.api.deps.celery_app.send_task", fake_send)
     w = await make_workload(session)
     response = await api_client.post(f"/swarm/{w.id}/recompile")
     assert response.status_code == 202
     assert response.json() == {"workload_id": str(w.id), "job_id": "job-1", "status": "queued"}
+    assert sent == [("chimera.swarm.recompile", [str(w.id)])]
     assert (await api_client.post(f"/swarm/{uuid.uuid4()}/recompile")).status_code == 404
 
 
 async def test_govcon_workload_requires_llc(session: AsyncSession) -> None:
     session.add(
-        WorkloadProfile(company="Agency", role="Data", employment_type=EmploymentType.GOVCON)
+        WorkloadProfile(
+            company="Agency",
+            role="Data",
+            employment_type=EmploymentType.GOVCON,
+            data_class=DataClass.FCI,
+        )
     )
     with pytest.raises(IntegrityError, match="govcon_requires_llc"):
+        await session.commit()
+
+
+async def test_govcon_data_is_never_public(session: AsyncSession) -> None:
+    llc = LLCComplianceProfile(
+        entity_name="Acme LLC",
+        uei="ABCDEFGHJKLM",
+        cage_code="1A2B3",
+        sam_expiration_date=date(2027, 6, 1),
+    )
+    session.add(llc)
+    await session.commit()
+    session.add(
+        WorkloadProfile(
+            company="Agency",
+            role="Data",
+            employment_type=EmploymentType.GOVCON,
+            llc_profile_id=llc.id,
+        )
+    )
+    with pytest.raises(IntegrityError, match="govcon_data_is_fci_or_cui"):
+        await session.commit()
+
+
+async def test_cui_never_allowed_on_cloud_llm(session: AsyncSession) -> None:
+    session.add(
+        WorkloadProfile(
+            company="Acme",
+            role="QA",
+            employment_type=EmploymentType.CONTRACT,
+            data_class=DataClass.CUI,
+            allow_cloud_llm=True,
+        )
+    )
+    with pytest.raises(IntegrityError, match="cui_never_on_commercial_llm"):
+        await session.commit()
+
+
+async def test_billable_time_never_overlaps(session: AsyncSession) -> None:
+    a = (await make_workload(session)).id
+    b = (await make_workload(session, company="Beta")).id
+    start = datetime(2026, 12, 1, 9, tzinfo=UTC)
+    session.add(
+        TimeEntry(
+            workload_id=a, started_at=start, ended_at=start + timedelta(hours=2), billable=True
+        )
+    )
+    # Non-billable time may overlap; it is not certified to anyone.
+    session.add(
+        TimeEntry(
+            workload_id=b, started_at=start, ended_at=start + timedelta(hours=1), billable=False
+        )
+    )
+    # Back-to-back billable blocks are fine ([) ranges).
+    session.add(
+        TimeEntry(
+            workload_id=b,
+            started_at=start + timedelta(hours=2),
+            ended_at=start + timedelta(hours=3),
+            billable=True,
+        )
+    )
+    await session.commit()
+    session.add(
+        TimeEntry(
+            workload_id=b,
+            started_at=start + timedelta(hours=1),
+            ended_at=start + timedelta(hours=2, minutes=30),
+            billable=True,
+        )
+    )
+    with pytest.raises(IntegrityError, match="no_overlapping_billable_time"):
         await session.commit()
 
 

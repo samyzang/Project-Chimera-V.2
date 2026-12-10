@@ -33,4 +33,4 @@ class DataPolicyError(ChimeraError):
 
 
 class ExternalToolError(ChimeraError):
-    """An external dependency (ruflo CLI, Hindsight, Docker, ...) failed."""
+    """An external dependency (Hindsight, Docker, SAM.gov, ...) failed."""

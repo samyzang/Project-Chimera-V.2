@@ -16,6 +16,8 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from chimera.core.policy import LLMRoute
+
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -42,6 +44,11 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     api_host: str = "127.0.0.1"
     api_port: int = 8000
+    api_token: SecretStr | None = Field(
+        default=None,
+        description="Bearer token for every API call except /health. Required in production "
+        "and whenever the API listens on anything but loopback.",
+    )
 
     # --- Storage -----------------------------------------------------------
     database_url: str = Field(
@@ -63,15 +70,17 @@ class Settings(BaseSettings):
     # --- Agentic infrastructure ------------------------------------------
     hindsight_base_url: str = "http://localhost:8888"
     hindsight_api_key: SecretStr | None = None
-    ruflo_command: str = Field(
-        default="npx --yes ruflo@3.85.1",
-        description="Command used to invoke the ruflo CLI (Node.js is required).",
+    hindsight_llm_route: LLMRoute = Field(
+        default=LLMRoute.COMMERCIAL,
+        description="Where the Hindsight server's own LLM runs (it extracts facts on retain). "
+        "Must match HINDSIGHT_API_LLM_PROVIDER; set LOCAL or GOV_CLOUD to retain CUI.",
     )
+    hindsight_tool_name: str = "hindsight"
 
     # --- Sourcing (Module 1) -----------------------------------------------
     sam_gov_api_key: SecretStr | None = None
     sam_gov_base_url: str = "https://api.sam.gov/opportunities/v2/search"
-    volume_score_threshold: float = Field(default=85.0, ge=0, le=100)
+    # Source lists, budgets and fit weights: chimera.acquisition.settings.
 
     # --- Applications (Module 2) ------------------------------------------
     vault_path: Path = Field(
@@ -84,10 +93,14 @@ class Settings(BaseSettings):
     # --- Execution environment (Module 4) ---------------------------------
     workspace_image: str = "python:3.12-slim"
     workspace_root: Path = PROJECT_ROOT / "workspaces"
-    hitl_confidence_threshold: float = Field(default=0.90, ge=0, le=1)
+    # Review gate, workspace limits and compliance inputs: chimera.execution_env.settings.
 
     # --- Paths ---------------------------------------------------------------
     prompts_dir: Path = PROJECT_ROOT / "prompts"
+    ui_dist_dir: Path = Field(
+        default=PROJECT_ROOT / "frontend" / "dist",
+        description="Built dashboard (npm run build). Served at /ui when it holds index.html.",
+    )
 
     @field_validator("database_url")
     @classmethod

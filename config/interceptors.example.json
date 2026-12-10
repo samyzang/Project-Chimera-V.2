@@ -1,0 +1,23 @@
+{
+  "00000000-0000-0000-0000-000000000001": [
+    {
+      "source": "slack",
+      "channels": ["C0123456789"],
+      "token_env": "ACME_SLACK_BOT_TOKEN",
+      "task_type": "slack_reply"
+    },
+    {
+      "source": "email",
+      "query": "in:inbox newer_than:2d -category:promotions",
+      "token_env": "ACME_GMAIL_OAUTH_JSON"
+    },
+    {
+      "source": "jira",
+      "base_url": "https://acme.atlassian.net",
+      "jql": "assignee = currentUser() AND statusCategory != Done",
+      "email_env": "ACME_JIRA_EMAIL",
+      "token_env": "ACME_JIRA_API_TOKEN",
+      "task_type": "qa_ticket"
+    }
+  ]
+}

@@ -35,6 +35,14 @@ def worker(
 
 
 @app.command()
+def beat() -> None:
+    """Run the Celery beat scheduler (approval sweeps, inbox polling)."""
+    from chimera.workers.celery_app import celery_app
+
+    celery_app.start(["beat", "--loglevel=INFO"])
+
+
+@app.command()
 def migrate(revision: str = typer.Argument("head")) -> None:
     """Apply database migrations up to ``revision``."""
     raise typer.Exit(

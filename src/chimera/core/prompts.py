@@ -22,7 +22,7 @@ class PromptLoader:
         self._root = root.resolve()
 
     def path_for(self, name: str) -> Path:
-        """Resolve ``name`` (e.g. ``'acquisition/volume_scorer'``) to a file inside the root."""
+        """Resolve ``name`` (e.g. ``'acquisition/fit_scorer'``) to a file inside the root."""
         path = (self._root / f"{name}.md").resolve()
         if not path.is_relative_to(self._root):
             raise PromptNotFoundError(f"prompt name escapes prompts dir: {name!r}")

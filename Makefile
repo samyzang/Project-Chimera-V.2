@@ -1,4 +1,5 @@
-.PHONY: install up down migrate revision serve worker test lint typecheck check
+.PHONY: install up down migrate revision serve worker beat test lint typecheck check \
+        ui-install ui-build ui-dev ui-check
 
 install:        ## Install dependencies (incl. dev tools)
 	uv sync
@@ -21,6 +22,9 @@ serve:
 worker:
 	uv run chimera worker
 
+beat:
+	uv run chimera beat
+
 test:
 	uv run pytest
 
@@ -30,4 +34,23 @@ lint:
 typecheck:
 	uv run mypy src
 
-check: lint typecheck test
+# --- Dashboard (frontend/, Vue 3 + Vite) -------------------------------------
+UI_DIR := frontend
+
+ui-install:     ## Install the dashboard's locked dependencies
+	cd $(UI_DIR) && npm ci
+
+$(UI_DIR)/node_modules: $(UI_DIR)/package-lock.json
+	cd $(UI_DIR) && npm ci
+	@touch $@
+
+ui-build: $(UI_DIR)/node_modules  ## Build the dashboard into frontend/dist (served at /ui)
+	cd $(UI_DIR) && npm run build
+
+ui-dev: $(UI_DIR)/node_modules    ## Vite dev server on :5173/ui/, proxying the API on :8000
+	cd $(UI_DIR) && npm run dev
+
+ui-check: $(UI_DIR)/node_modules  ## vue-tsc type-check and vitest unit tests
+	cd $(UI_DIR) && npm run check
+
+check: lint typecheck test ui-check

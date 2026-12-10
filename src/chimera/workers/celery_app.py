@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from celery import Celery
+from celery.schedules import crontab
 
 from chimera.core.config import get_settings
 
@@ -12,7 +13,15 @@ celery_app = Celery(
     "chimera",
     broker=_settings.redis_url,
     backend=_settings.redis_url,
-    include=["chimera.workers.tasks"],
+    include=[
+        "chimera.workers.tasks",
+        "chimera.acquisition.jobs",
+        "chimera.application.jobs",
+        "chimera.swarm_architect.jobs",
+        "chimera.execution_env.jobs",
+        "chimera.entities.jobs",
+        "chimera.treasury.jobs",
+    ],
 )
 celery_app.conf.update(
     task_serializer="json",
@@ -26,5 +35,37 @@ celery_app.conf.update(
         "chimera.swarm.*": {"queue": "swarm"},
         "chimera.execution.*": {"queue": "execution"},
         "chimera.acquisition.*": {"queue": "acquisition"},
+        "chimera.application.*": {"queue": "acquisition"},
+    },
+    beat_schedule={
+        "sweep-stale-approvals": {
+            "task": "chimera.execution.sweep_stale_approvals",
+            "schedule": crontab(minute="*/15"),
+        },
+        "nightly-sourcing": {
+            "task": "chimera.acquisition.run_sourcing",
+            "schedule": crontab(hour=5, minute=17),
+        },
+        "poll-interceptors": {
+            "task": "chimera.execution.poll_all_interceptors",
+            "schedule": 120.0,
+        },
+        # Module 6: entities and treasury.
+        "poll-entity-orders": {
+            "task": "chimera.entities.poll_orders",
+            "schedule": crontab(minute="7,37"),
+        },
+        "sweep-entity-deadlines": {
+            "task": "chimera.entities.sweep_deadlines",
+            "schedule": crontab(hour=6, minute=23),
+        },
+        "poll-banks": {
+            "task": "chimera.treasury.poll_banks",
+            "schedule": crontab(minute="*/15"),
+        },
+        "reconcile-transfers": {
+            "task": "chimera.treasury.reconcile",
+            "schedule": crontab(hour=6, minute=47),
+        },
     },
 )

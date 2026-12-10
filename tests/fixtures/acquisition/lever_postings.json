@@ -1,0 +1,14 @@
+[
+  {
+    "id": "a1b2c3",
+    "text": "Ingeniero de QA",
+    "hostedUrl": "https://jobs.lever.co/globex/a1b2c3",
+    "applyUrl": "https://jobs.lever.co/globex/a1b2c3/apply",
+    "createdAt": 1764583200000,
+    "categories": {"commitment": "Full-time", "location": "Madrid", "team": "Calidad"},
+    "descriptionPlain": "Buscamos un ingeniero de calidad para automatizar las pruebas de nuestra plataforma web y revisar los resultados con el equipo.",
+    "description": "<div>Buscamos un ingeniero</div>",
+    "lists": [{"text": "Responsabilidades", "content": "<li>Escribir pruebas automatizadas</li><li>Revisar tickets</li>"}],
+    "additionalPlain": "Trabajo remoto con horario flexible."
+  }
+]
