@@ -6,7 +6,7 @@ import type { EntityIn, LegalEntity, LLCProfile } from '../api/types'
 import { ENTITY_TYPES, REGISTERABLE_ENTITY_STATUSES, TAX_CLASSIFICATIONS } from '../api/types'
 import { humanize } from '../lib/format'
 import { useAction } from '../lib/useAsync'
-import AppIcon from './AppIcon.vue'
+import UiNotice from './UiNotice.vue'
 
 defineProps<{ llcProfiles: LLCProfile[] }>()
 const emit = defineEmits<{ created: [entity: LegalEntity]; cancel: [] }>()
@@ -132,7 +132,7 @@ async function submit(): Promise<void> {
         </label>
       </div>
     </div>
-    <div v-if="action.error.value" class="notice tone-danger mt-3 mb-0" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ action.error.value }}</div></div>
+    <UiNotice v-if="action.error.value" tone="danger" class="mt-3 mb-0" role="alert">{{ action.error.value }}</UiNotice>
     <div class="d-flex justify-content-end gap-2 mt-3">
       <button type="button" class="btn" @click="emit('cancel')">Cancel</button>
       <button type="submit" class="btn btn-primary" :disabled="Object.keys(problems).length > 0 || action.busy.value">Register entity</button>

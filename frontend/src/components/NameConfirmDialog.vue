@@ -5,8 +5,8 @@
 // presses the confirm button with a name filled in.
 import { computed, ref, useId } from 'vue'
 import { operatorName, rememberOperator } from '../lib/operator'
-import AppIcon from './AppIcon.vue'
 import ModalDialog from './ModalDialog.vue'
+import UiNotice from './UiNotice.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -52,15 +52,12 @@ function submit(): void {
         />
         <div class="field-hint">{{ nameHint }}</div>
       </div>
-      <div v-if="error" class="notice tone-danger mt-3 mb-0" role="alert">
-        <AppIcon name="alert" class="notice-icon" />
-        <div class="notice-content">{{ error }}</div>
-      </div>
+      <UiNotice v-if="error" tone="danger" class="mt-3 mb-0" role="alert">{{ error }}</UiNotice>
     </form>
     <template #footer>
       <span v-if="blocker" class="text-secondary small me-auto">{{ blocker }}</span>
       <button type="button" class="btn btn-secondary" :data-autofocus="variant === 'danger' ? '' : undefined" @click="emit('close')">Cancel</button>
-      <button type="submit" :form="formId" class="btn" :class="variant === 'danger' ? 'btn-danger' : 'btn-primary'" :disabled="disabled" data-test="confirm-decision">
+      <button type="submit" :form="formId" class="btn" :class="`btn-${variant}`" :disabled="disabled" data-test="confirm-decision">
         {{ confirmLabel }}
       </button>
     </template>

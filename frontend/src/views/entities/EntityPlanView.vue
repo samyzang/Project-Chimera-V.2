@@ -11,7 +11,7 @@ import { formatDate, humanize, kindLabel, planDecisionBadge } from '../../lib/fo
 import { formatMoney } from '../../lib/money'
 import { useEntities } from '../../lib/register'
 import { useAction, useAsync } from '../../lib/useAsync'
-import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -94,13 +94,13 @@ const canPropose = computed(() => {
   </div>
 
   <div v-if="!opportunityId" class="panel glass-panel">
-    <StateBlock :loading="opportunities.loading.value && !opportunities.data.value" :error="opportunities.error.value" :empty="true" empty-title="Choose an opportunity" empty-text="The plan says whether it needs an entity, which one to use, and what that costs. Planning is read-only until you propose it." @retry="opportunities.reload()" />
+    <StateBlock :source="opportunities" :empty="true" empty-title="Choose an opportunity" empty-text="The plan says whether it needs an entity, which one to use, and what that costs. Planning is read-only until you propose it." />
   </div>
 
   <div v-else class="row g-3">
     <div class="col-lg-8">
       <div class="panel glass-panel">
-        <StateBlock :loading="plan.loading.value && !plan.data.value" :error="plan.error.value" @retry="plan.reload()">
+        <StateBlock :source="plan">
           <template v-if="plan.data.value">
             <div class="panel-header">
               <div>
@@ -187,17 +187,14 @@ const canPropose = computed(() => {
                 Propose this plan
               </button>
             </div>
-            <div v-if="propose.error.value" class="notice tone-danger m-3" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ propose.error.value }}</div></div>
-            <div v-if="proposed" class="notice tone-success m-3" role="status">
-              <AppIcon name="check" class="notice-icon" />
-              <div class="notice-content">
-                <template v-if="proposed.actions.length">
-                  {{ proposed.actions.length }} action{{ proposed.actions.length === 1 ? '' : 's' }} proposed.
-                  <RouterLink :to="{ path: '/entities/actions', query: { id: proposed.actions[0]?.id } }">Review in the action queue</RouterLink>
-                </template>
-                <template v-else>Nothing new to propose: these actions are already open.</template>
-              </div>
-            </div>
+            <UiNotice v-if="propose.error.value" tone="danger" class="m-3" role="alert">{{ propose.error.value }}</UiNotice>
+            <UiNotice v-if="proposed" tone="success" class="m-3" role="status">
+              <template v-if="proposed.actions.length">
+                {{ proposed.actions.length }} action{{ proposed.actions.length === 1 ? '' : 's' }} proposed.
+                <RouterLink :to="{ path: '/entities/actions', query: { id: proposed.actions[0]?.id } }">Review in the action queue</RouterLink>
+              </template>
+              <template v-else>Nothing new to propose: these actions are already open.</template>
+            </UiNotice>
           </template>
         </StateBlock>
       </div>

@@ -9,7 +9,7 @@ import StateBlock from '../components/StateBlock.vue'
 import WorkloadCreateForm from '../components/WorkloadCreateForm.vue'
 import { fitScoreClass, formatDate, formatNumber, humanize, opportunityStatusBadge } from '../lib/format'
 import { useAction, useAsync } from '../lib/useAsync'
-import AppIcon from '../components/AppIcon.vue'
+import UiNotice from '../components/UiNotice.vue'
 
 const router = useRouter()
 const statusFilter = ref<OpportunityStatus | ''>('')
@@ -120,38 +120,27 @@ async function onConverted(w: Workload): Promise<void> {
     </div>
   </header>
 
-  <div v-if="sourcingQueued" class="notice tone-info" role="status">
-    <AppIcon name="info" class="notice-icon" />
-    <div class="notice-content">
-      Sourcing run queued. New opportunities appear after the worker finishes; refresh to see them.
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="sourcingQueued = false"><AppIcon name="close" :size="16" /></button>
-  </div>
-  <div v-if="sourcing.error.value" class="notice tone-danger" role="alert">
-    <AppIcon name="alert" class="notice-icon" />
-    <div class="notice-content">
-      Could not queue sourcing: {{ sourcing.error.value }}
-    </div>
-  </div>
-  <div v-if="converted" class="notice tone-success" role="status">
-    <AppIcon name="check" class="notice-icon" />
-    <div class="notice-content">
-      Created workload <strong>{{ converted.company }} &middot; {{ converted.role }}</strong>
-      with AI policy {{ humanize(converted.ai_use_policy) }}.
-      <a href="#" @click.prevent="router.push('/workloads')">Open workloads</a>
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="converted = null"><AppIcon name="close" :size="16" /></button>
-  </div>
-  <div v-if="rowAction.error.value" class="notice tone-danger" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ rowAction.error.value }}</div></div>
+  <UiNotice v-if="sourcingQueued" tone="info" role="status" dismissible @dismiss="sourcingQueued = false">
+    Sourcing run queued. New opportunities appear after the worker finishes; refresh to see them.
+  </UiNotice>
+  <UiNotice v-if="sourcing.error.value" tone="danger" role="alert">
+    Could not queue sourcing: {{ sourcing.error.value }}
+  </UiNotice>
+  <UiNotice v-if="converted" tone="success" role="status" dismissible @dismiss="converted = null">
+    Created workload <strong>{{ converted.company }} &middot; {{ converted.role }}</strong>
+    with AI policy {{ humanize(converted.ai_use_policy) }}.
+    <a href="#" @click.prevent="router.push('/workloads')">Open workloads</a>
+  </UiNotice>
+  <UiNotice v-if="rowAction.error.value" tone="danger" role="alert">{{ rowAction.error.value }}</UiNotice>
 
   <div class="panel glass-panel">
     <StateBlock
-      :loading="opportunities.loading.value && !opportunities.data.value"
-      :error="opportunities.error.value"
+      :source="opportunities"
+     
       :empty="rows.length === 0"
       empty-title="No opportunities"
       empty-text="Run sourcing to pull from the configured, permitted sources."
-      @retry="opportunities.reload()"
+     
     >
       <div class="panel-sheet table-scroll">
         <table class="data-table">
@@ -174,8 +163,8 @@ async function onConverted(w: Workload): Promise<void> {
                     {{ o.fit_score === null ? '—' : Math.round(o.fit_score) }}
                   </span>
                 </td>
-                <td class="min-w-0">
-                  <div class="d-flex align-items-center gap-2">
+                <td class="cell-main">
+                  <div class="d-flex align-items-center flex-wrap gap-2">
                     <a v-if="o.url" :href="o.url" target="_blank" rel="noopener noreferrer" class="fw-semibold">{{ o.title }}</a>
                     <span v-else class="fw-semibold">{{ o.title }}</span>
                     <span v-if="o.manual_review" class="pill tone-notice" :title="manualReviewReason(o)">Manual review</span>
@@ -193,8 +182,8 @@ async function onConverted(w: Workload): Promise<void> {
                 <td><span class="pill" :class="opportunityStatusBadge[o.status]">{{ humanize(o.status) }}</span></td>
                 <td class="text-nowrap">{{ formatDate(o.response_deadline) }}</td>
                 <td class="text-secondary small">{{ o.source }}</td>
-                <td class="text-nowrap">
-                  <div class="btn-group flex-nowrap justify-content-end">
+                <td class="cell-actions">
+                  <div class="btn-group justify-content-end">
                     <button
                       v-if="o.status === 'NEW'"
                       type="button"

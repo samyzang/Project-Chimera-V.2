@@ -14,6 +14,7 @@ import { formatMoney } from '../../lib/money'
 import { useEntities } from '../../lib/register'
 import { useAction, useAsync } from '../../lib/useAsync'
 import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const route = useRoute()
 type Filter = 'open' | 'all' | EntityActionStatus
@@ -101,22 +102,15 @@ async function confirm(name: string): Promise<void> {
 </script>
 
 <template>
-  <div class="notice tone-info" role="note">
-    <AppIcon name="person" class="notice-icon" />
-    <div class="notice-content">
-      <span class="notice-title">Some steps are yours alone</span>
-      Chimera prepares filings and records your decisions. It never signs anything, never applies for an
-      EIN as the responsible party, never makes a tax election, never completes bank identity checks
-      (KYC), never acts as your SAM.gov entity administrator and never makes a size or socio-economic
-      representation. Those steps appear in each action&rsquo;s checklist, marked <span class="only-you">Only you</span>, for you to do and confirm.
-    </div>
-  </div>
+  <UiNotice tone="info" icon="person" role="note">
+    <span class="notice-title">Some steps are yours alone</span>
+    Chimera prepares filings and records your decisions. It never signs anything, never applies for an
+    EIN as the responsible party, never makes a tax election, never completes bank identity checks
+    (KYC), never acts as your SAM.gov entity administrator and never makes a size or socio-economic
+    representation. Those steps appear in each action&rsquo;s checklist, marked <span class="only-you">Only you</span>, for you to do and confirm.
+  </UiNotice>
 
-  <div v-if="notice" class="notice" :class="`tone-${notice.tone}`" role="status">
-    <AppIcon :name="notice.tone === 'success' ? 'check' : 'alert'" class="notice-icon" />
-    <div class="notice-content">{{ notice.text }}</div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
-  </div>
+  <UiNotice v-if="notice" :tone="notice.tone" role="status" dismissible @dismiss="notice = null">{{ notice.text }}</UiNotice>
 
   <div class="split">
     <section class="panel glass-panel split-sticky" aria-labelledby="actions-title">
@@ -133,7 +127,6 @@ async function confirm(name: string): Promise<void> {
             type="button"
             class="btn btn-secondary btn-sm btn-icon"
             aria-label="Refresh actions"
-            data-tip="Refresh actions"
             :disabled="actions.loading.value"
             @click="actions.reload()"
           >
@@ -142,12 +135,12 @@ async function confirm(name: string): Promise<void> {
         </div>
       </div>
       <StateBlock
-        :loading="actions.loading.value && !actions.data.value"
-        :error="actions.error.value"
+        :source="actions"
+       
         :empty="items.length === 0"
         :empty-title="filter === 'open' ? 'Nothing waiting' : 'No actions in this state'"
         empty-text="Actions appear when an opportunity's entity plan is proposed, or a deadline or setup step comes up."
-        @retry="actions.reload()"
+       
       >
         <ul class="list" data-test="action-list" aria-label="Entity actions">
           <li v-for="a in items" :key="a.id">
@@ -179,11 +172,7 @@ async function confirm(name: string): Promise<void> {
     </section>
 
     <section v-if="!selected" class="panel glass-panel" aria-label="Action detail">
-      <div class="empty-state">
-        <AppIcon name="entities" :size="24" class="empty-state-icon" />
-        <p class="empty-state-title">Nothing selected</p>
-        <p class="empty-state-text">Select an action in the queue to review it.</p>
-      </div>
+      <StateBlock empty empty-title="Nothing selected" empty-text="Select an action in the queue to review it." empty-icon="entities" />
     </section>
     <section v-else class="panel glass-panel" data-test="action-detail" aria-labelledby="action-title">
       <div class="panel-header">

@@ -8,7 +8,7 @@ import StateBlock from '../../components/StateBlock.vue'
 import { daysUntil, formatDate, formatDateTime, kindLabel, utcToday } from '../../lib/format'
 import { useEntities } from '../../lib/register'
 import { useAction, useAsync } from '../../lib/useAsync'
-import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const entityFilter = ref('')
 const showDone = ref(false)
@@ -58,32 +58,28 @@ function openMark(d: ComplianceDeadline): void {
 </script>
 
 <template>
-  <div v-if="overdue.length" class="notice tone-danger" role="alert" data-test="overdue-alert">
-    <AppIcon name="alert" class="notice-icon" />
-    <div class="notice-content">
-      <div class="notice-title">
-        {{ overdue.length }} overdue deadline{{ overdue.length === 1 ? '' : 's' }}: bids blocked from {{ blockedEntities.join(', ') }}
-      </div>
-      An overdue filing takes the entity out of good standing, and Chimera will not bid, quote or sign from it
-      until you file and mark the deadline done.
+  <UiNotice v-if="overdue.length" tone="danger" role="alert" data-test="overdue-alert">
+    <div class="notice-title">
+      {{ overdue.length }} overdue deadline{{ overdue.length === 1 ? '' : 's' }}: bids blocked from {{ blockedEntities.join(', ') }}
     </div>
-  </div>
-  <div v-if="notice" class="notice tone-success" role="status">
-    <AppIcon name="check" class="notice-icon" />
-    <div class="notice-content">
-      {{ notice }}
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
-  </div>
+    An overdue filing takes the entity out of good standing, and Chimera will not bid, quote or sign from it
+    until you file and mark the deadline done.
+  </UiNotice>
+  <UiNotice v-if="notice" tone="success" role="status" dismissible @dismiss="notice = null">
+    {{ notice }}
+  </UiNotice>
 
   <div class="panel glass-panel">
     <div class="panel-header">
       <h3 class="panel-title">Compliance calendar</h3>
       <div class="panel-actions d-flex gap-2 align-items-center">
-        <select v-model="entityFilter" class="select input-sm w-auto" aria-label="Entity">
-          <option value="">All entities</option>
-          <option v-for="e in entities.data.value ?? []" :key="e.id" :value="e.id">{{ e.legal_name }}</option>
-        </select>
+        <div>
+          <label class="field-label" for="calendar-entity">Entity</label>
+          <select id="calendar-entity" v-model="entityFilter" class="select input-sm w-auto">
+            <option value="">All entities</option>
+            <option v-for="e in entities.data.value ?? []" :key="e.id" :value="e.id">{{ e.legal_name }}</option>
+          </select>
+        </div>
         <label class="check switch mb-0 small">
           <input v-model="showDone" type="checkbox" class="check-input" />
           <span class="check-label">Show done</span>
@@ -91,12 +87,12 @@ function openMark(d: ComplianceDeadline): void {
       </div>
     </div>
     <StateBlock
-      :loading="deadlines.loading.value && !deadlines.data.value"
-      :error="deadlines.error.value"
+      :source="deadlines"
+     
       :empty="rows.length === 0"
       empty-title="No open deadlines"
       empty-text="Deadlines are scheduled for each active entity: annual reports, franchise tax, agent renewals, returns and SAM renewal."
-      @retry="deadlines.reload()"
+     
     >
       <div class="panel-sheet table-scroll">
         <table class="data-table" data-test="deadline-table">

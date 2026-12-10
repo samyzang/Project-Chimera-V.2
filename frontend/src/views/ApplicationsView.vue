@@ -12,7 +12,7 @@ import StateBlock from '../components/StateBlock.vue'
 import SubmissionConfirmForm from '../components/SubmissionConfirmForm.vue'
 import { applicationStatusBadge, formatDateTime, humanize, relativeTime } from '../lib/format'
 import { useAction, useAsync } from '../lib/useAsync'
-import AppIcon from '../components/AppIcon.vue'
+import UiNotice from '../components/UiNotice.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -99,35 +99,34 @@ async function requestDraft(): Promise<void> {
       <p class="page-lede">Drafts grounded in your verified history. You review and submit them yourself.</p>
     </div>
     <div class="page-tools">
-      <select v-model="workloadFilter" class="select input-sm w-auto" style="max-width: 18rem" aria-label="Workload">
-        <option value="">All workloads</option>
-        <option v-for="w in workloads.data.value ?? []" :key="w.id" :value="w.id">{{ w.company }} &middot; {{ w.role }}</option>
-      </select>
-      <select v-model="statusFilter" class="select input-sm w-auto" aria-label="Status">
-        <option value="">Any status</option>
-        <option v-for="s in APPLICATION_STATUSES" :key="s" :value="s">{{ humanize(s) }}</option>
-      </select>
+      <div>
+        <label class="field-label" for="applications-workload">Workload</label>
+        <select id="applications-workload" v-model="workloadFilter" class="select input-sm w-auto" style="max-width: 18rem">
+          <option value="">All workloads</option>
+          <option v-for="w in workloads.data.value ?? []" :key="w.id" :value="w.id">{{ w.company }} &middot; {{ w.role }}</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="applications-status">Status</label>
+        <select id="applications-status" v-model="statusFilter" class="select input-sm w-auto">
+          <option value="">Any status</option>
+          <option v-for="s in APPLICATION_STATUSES" :key="s" :value="s">{{ humanize(s) }}</option>
+        </select>
+      </div>
       <button type="button" class="btn btn-sm" :disabled="applications.loading.value" @click="applications.reload()">Refresh</button>
       <button type="button" class="btn btn-sm btn-primary" @click="openRequest">Request a draft</button>
     </div>
   </header>
 
-  <div class="notice tone-info" role="note">
-    <AppIcon name="info" class="notice-icon" />
-    <div class="notice-content">
-      <div class="notice-title">Chimera never submits an application.</div>
-      It drafts the resume and cover letter. You submit on the employer&rsquo;s site yourself, then
-      record it here. An application cannot be marked submitted without your confirmation.
-    </div>
-  </div>
-  <div v-if="queued" class="notice tone-success" role="status">
-    <AppIcon name="check" class="notice-icon" />
-    <div class="notice-content">
-      Draft queued for <strong>{{ queued.label }}</strong>. The worker drafts it in the background; it
-      appears in this list when ready.
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="queued = null"><AppIcon name="close" :size="16" /></button>
-  </div>
+  <UiNotice tone="info" role="note">
+    <div class="notice-title">Chimera never submits an application.</div>
+    It drafts the resume and cover letter. You submit on the employer&rsquo;s site yourself, then
+    record it here. An application cannot be marked submitted without your confirmation.
+  </UiNotice>
+  <UiNotice v-if="queued" tone="success" role="status" dismissible @dismiss="queued = null">
+    Draft queued for <strong>{{ queued.label }}</strong>. The worker drafts it in the background; it
+    appears in this list when ready.
+  </UiNotice>
 
   <div class="split">
     <div class="split-sticky">
@@ -136,12 +135,12 @@ async function requestDraft(): Promise<void> {
           <h2 class="panel-title">Applications <span class="count-label">({{ items.length }})</span></h2>
         </div>
         <StateBlock
-          :loading="applications.loading.value && !applications.data.value"
-          :error="applications.error.value"
+          :source="applications"
+         
           :empty="items.length === 0"
           empty-title="No applications"
           :empty-text="workloadFilter || statusFilter ? 'None match these filters.' : 'Request a draft to start one.'"
-          @retry="applications.reload()"
+         
         >
           <ul class="list" aria-label="Applications">
             <li v-for="a in items" :key="a.id">
@@ -171,14 +170,10 @@ async function requestDraft(): Promise<void> {
 
     <div>
       <div v-if="!selectedId" class="panel glass-panel">
-        <div class="empty-state">
-          <AppIcon name="applications" :size="24" class="empty-state-icon" />
-          <p class="empty-state-title">Nothing selected</p>
-          <p class="empty-state-text">Select an application to read its draft.</p>
-        </div>
+        <StateBlock empty empty-title="Nothing selected" empty-text="Select an application to read its draft." empty-icon="applications" />
       </div>
       <div v-else class="panel glass-panel">
-        <StateBlock :loading="detail.loading.value && !detail.data.value" :error="detail.error.value" @retry="detail.reload()">
+        <StateBlock :source="detail">
           <template v-if="detail.data.value">
             <div class="panel-header">
               <div class="min-w-0">
@@ -273,7 +268,7 @@ async function requestDraft(): Promise<void> {
           </select>
           <div class="field-hint">Convert the opportunity on the Opportunities screen to create one.</div>
         </div>
-        <div v-if="draft.error.value" class="notice tone-danger mb-0"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ draft.error.value }}</div></div>
+        <UiNotice v-if="draft.error.value" tone="danger" class="mb-0">{{ draft.error.value }}</UiNotice>
       </form>
     </StateBlock>
     <template #footer>

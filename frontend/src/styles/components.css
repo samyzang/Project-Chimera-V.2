@@ -40,6 +40,15 @@
   gap: var(--space-2) var(--space-3);
 }
 
+.panel-actions:has(.field-label) {
+  align-items: flex-end;
+}
+
+:is(.page-tools, .panel-actions) .check {
+  min-height: var(--control-h-sm);
+  align-items: center;
+}
+
 .page-tools .tool-check {
   min-height: var(--control-h-sm);
   align-items: center;
@@ -105,14 +114,16 @@
   width: 100%;
 }
 
-.btn-primary {
+.btn-primary,
+.btn-success {
   --btn-bg: var(--accent);
   --btn-fg: var(--on-accent);
   --btn-border: var(--accent);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
 }
 
-.btn-primary:hover {
+.btn-primary:hover,
+.btn-success:hover {
   --btn-bg: var(--accent-hover);
   --btn-border: var(--accent-hover);
   --btn-fg: var(--on-accent);
@@ -171,7 +182,7 @@
   --btn-fg: var(--accent-hover);
 }
 
-/* Square icon button: always carries aria-label and data-tip. */
+/* Square icon button: always carries aria-label, which is also its tooltip. */
 .btn-icon {
   width: var(--hit);
   min-width: var(--hit);
@@ -192,17 +203,20 @@
   gap: var(--space-2);
 }
 
-/* Tooltip for icon buttons and compact rail links: hover AND keyboard focus. */
-[data-tip] {
+/* Tooltip for icon buttons (their aria-label) and rail links (data-tip), on
+   hover and on keyboard focus. It exists only while shown, so it never widens
+   the page; near a right edge it aligns to the button's right side. */
+:is([data-tip], .btn-icon[aria-label]) {
   position: relative;
 }
 
-[data-tip]::after {
-  content: attr(data-tip);
+:is([data-tip], .btn-icon[aria-label])::after {
+  content: attr(aria-label);
   position: absolute;
   z-index: 50;
   left: 50%;
   bottom: calc(100% + var(--space-2));
+  display: none;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-xs);
   background: var(--text);
@@ -212,45 +226,46 @@
   line-height: var(--leading-meta);
   white-space: nowrap;
   pointer-events: none;
-  opacity: 0;
-  transform: translate(-50%, 2px);
-  transition:
-    opacity var(--dur-2) var(--ease-in),
-    transform var(--dur-2) var(--ease-in);
+  transform: translateX(-50%);
+  animation: tip-in var(--dur-2) var(--ease-out) both;
 }
 
-[data-tip-side='right']::after {
-  left: calc(100% + var(--space-3));
-  bottom: auto;
-  top: 50%;
-  transform: translate(-2px, -50%);
+[data-tip]::after {
+  content: attr(data-tip);
 }
 
-[data-tip-side='bottom']::after {
+:is(.page-tools, .panel-actions, .notice, .dialog-header, .topbar) > .btn-icon:last-child::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.topbar .btn-icon::after {
   bottom: auto;
   top: calc(100% + var(--space-2));
 }
 
-[data-tip]:focus-visible::after {
-  opacity: 1;
-  transform: translate(-50%, 0);
-  transition-timing-function: var(--ease-out);
+.rail [data-tip]::after {
+  left: calc(100% + var(--space-3));
+  bottom: auto;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
-[data-tip-side='right']:focus-visible::after {
-  transform: translate(0, -50%);
+:is([data-tip], .btn-icon[aria-label]):focus-visible::after {
+  display: block;
 }
 
 @media (hover: hover) {
-  [data-tip]:hover::after {
-    opacity: 1;
-    transform: translate(-50%, 0);
-    transition-delay: 300ms;
-    transition-timing-function: var(--ease-out);
+  :is([data-tip], .btn-icon[aria-label]):hover::after {
+    display: block;
+    animation-delay: 300ms;
   }
+}
 
-  [data-tip-side='right']:hover::after {
-    transform: translate(0, -50%);
+@keyframes tip-in {
+  from {
+    opacity: 0;
   }
 }
 
@@ -800,6 +815,14 @@ textarea.input {
 .table-scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+.data-table .cell-main {
+  min-width: 16rem;
+}
+
+.data-table .cell-actions {
+  min-width: 17rem;
 }
 
 .data-table {

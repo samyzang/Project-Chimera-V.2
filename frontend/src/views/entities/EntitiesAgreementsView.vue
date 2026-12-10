@@ -9,7 +9,7 @@ import StateBlock from '../../components/StateBlock.vue'
 import { formatDate, utcToday } from '../../lib/format'
 import { useEntities } from '../../lib/register'
 import { useAction, useAsync } from '../../lib/useAsync'
-import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const { entities, entityName, existing } = useEntities()
 const agreements = useAsync(async () => {
@@ -87,13 +87,9 @@ async function copyDraft(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="notice" class="notice tone-success" role="status">
-    <AppIcon name="check" class="notice-icon" />
-    <div class="notice-content">
-      {{ notice }}
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
-  </div>
+  <UiNotice v-if="notice" tone="success" role="status" dismissible @dismiss="notice = null">
+    {{ notice }}
+  </UiNotice>
 
   <div class="panel glass-panel mb-3">
     <div class="panel-header">
@@ -176,7 +172,7 @@ async function copyDraft(): Promise<void> {
           <button type="submit" class="btn btn-sm w-100" :disabled="!draftForm.provider || !draftForm.recipient || draftForm.provider === draftForm.recipient || draft.busy.value">Show draft</button>
         </div>
       </div>
-      <div v-if="draft.error.value" class="notice tone-danger mt-3 mb-0" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ draft.error.value }}</div></div>
+      <UiNotice v-if="draft.error.value" tone="danger" class="mt-3 mb-0" role="alert">{{ draft.error.value }}</UiNotice>
     </form>
     <div v-if="draftText" class="panel-body">
       <div class="d-flex align-items-center mb-2">

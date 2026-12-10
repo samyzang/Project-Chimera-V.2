@@ -6,7 +6,7 @@ import { api } from '../api'
 import type { SubmissionRecorded } from '../api/types'
 import { submissionBlocker } from '../lib/submission'
 import { useAction } from '../lib/useAsync'
-import AppIcon from './AppIcon.vue'
+import UiNotice from './UiNotice.vue'
 
 const props = defineProps<{
   /** Pre-fills the id, e.g. from the application the user is looking at. */
@@ -71,14 +71,11 @@ async function record(): Promise<void> {
         I submitted this application myself on the employer&rsquo;s site. Chimera did not submit it.
       </span>
     </label>
-    <div v-if="action.error.value" class="notice tone-danger" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ action.error.value }}</div></div>
-    <div v-if="recorded" class="notice tone-success" role="status">
-      <AppIcon name="check" class="notice-icon" />
-      <div class="notice-content">
-        Recorded: application <span class="mono">{{ recorded.application_id }}</span> is now
-        {{ recorded.status.toLowerCase() }}.
-      </div>
-    </div>
+    <UiNotice v-if="action.error.value" tone="danger" role="alert">{{ action.error.value }}</UiNotice>
+    <UiNotice v-if="recorded" tone="success" role="status">
+      Recorded: application <span class="mono">{{ recorded.application_id }}</span> is now
+      {{ recorded.status.toLowerCase() }}.
+    </UiNotice>
     <div class="d-flex align-items-center gap-3">
       <button
         type="submit"

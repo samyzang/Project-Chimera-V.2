@@ -25,6 +25,7 @@ import {
 import { refreshPendingCount } from '../lib/pending'
 import { useAction, useAsync } from '../lib/useAsync'
 import AppIcon from '../components/AppIcon.vue'
+import UiNotice from '../components/UiNotice.vue'
 
 const statusFilter = ref<ApprovalStatus>('PENDING')
 const workloadFilter = ref<string>('')
@@ -167,7 +168,6 @@ function select(item: ApprovalItem): void {
           type="button"
           class="btn btn-secondary btn-sm btn-icon"
           aria-label="Refresh approvals"
-          data-tip="Refresh approvals"
           :disabled="approvals.loading.value"
           @click="approvals.reload()"
         >
@@ -176,37 +176,25 @@ function select(item: ApprovalItem): void {
     </div>
   </header>
 
-  <div v-if="lastResult" class="notice" :class="lastResult.result.resume_queued ? 'tone-success' : 'tone-warning'" role="status">
-    <AppIcon :name="lastResult.result.resume_queued ? 'check' : 'alert'" class="notice-icon" />
-    <div class="notice-content">
-      <strong>{{ lastResult.company }}:</strong>
-      {{ decidedLabel[lastResult.result.status] }} (task {{ humanize(lastResult.result.task_status) }}).
-      <span v-if="lastResult.result.resume_queued">The swarm run resumes in a worker.</span>
-      <span v-else>The decision is saved, but the resume could not be queued. Check that the worker and Redis are running.</span>
-      <span v-if="lastResult.result.material_edit"> Your edit was material and counts as a correction.</span>
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="lastResult = null">
-      <AppIcon name="close" :size="16" />
-    </button>
-  </div>
+  <UiNotice v-if="lastResult" :tone="lastResult.result.resume_queued ? 'success' : 'warning'" role="status" dismissible @dismiss="lastResult = null">
+    <strong>{{ lastResult.company }}:</strong>
+    {{ decidedLabel[lastResult.result.status] }} (task {{ humanize(lastResult.result.task_status) }}).
+    <span v-if="lastResult.result.resume_queued">The swarm run resumes in a worker.</span>
+    <span v-else>The decision is saved, but the resume could not be queued. Check that the worker and Redis are running.</span>
+    <span v-if="lastResult.result.material_edit"> Your edit was material and counts as a correction.</span>
+  </UiNotice>
 
-  <div v-if="lastAnswer" class="notice" :class="lastAnswer.result.rerun_queued ? 'tone-success' : 'tone-warning'" role="status" data-test="answer-result">
-    <AppIcon :name="lastAnswer.result.rerun_queued ? 'check' : 'alert'" class="notice-icon" />
-    <div class="notice-content">
-      <strong>{{ lastAnswer.company }}:</strong> your answer is recorded and the question is closed.
-      <span v-if="lastAnswer.result.rerun_queued">
-        A re-run was queued (task <span class="mono">{{ lastAnswer.result.rerun_task_id }}</span>).
-        Its draft will come back here for your review; nothing is sent until you approve it.
-      </span>
-      <span v-else>
-        The re-run task <span class="mono">{{ lastAnswer.result.rerun_task_id }}</span> was created but
-        could not be queued. Check that the worker and Redis are running.
-      </span>
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="lastAnswer = null">
-      <AppIcon name="close" :size="16" />
-    </button>
-  </div>
+  <UiNotice v-if="lastAnswer" :tone="lastAnswer.result.rerun_queued ? 'success' : 'warning'" role="status" data-test="answer-result" dismissible @dismiss="lastAnswer = null">
+    <strong>{{ lastAnswer.company }}:</strong> your answer is recorded and the question is closed.
+    <span v-if="lastAnswer.result.rerun_queued">
+      A re-run was queued (task <span class="mono">{{ lastAnswer.result.rerun_task_id }}</span>).
+      Its draft will come back here for your review; nothing is sent until you approve it.
+    </span>
+    <span v-else>
+      The re-run task <span class="mono">{{ lastAnswer.result.rerun_task_id }}</span> was created but
+      could not be queued. Check that the worker and Redis are running.
+    </span>
+  </UiNotice>
 
   <div class="split">
     <section class="panel glass-panel split-sticky" aria-labelledby="queue-title">
@@ -219,12 +207,12 @@ function select(item: ApprovalItem): void {
         </div>
       </div>
       <StateBlock
-        :loading="approvals.loading.value && !approvals.data.value"
-        :error="approvals.error.value"
+        :source="approvals"
+       
         :empty="items.length === 0"
         :empty-title="statusFilter === 'PENDING' ? 'No drafts waiting' : 'No approvals in this state'"
         empty-text="Drafts appear here when a swarm reaches a human approval step."
-        @retry="approvals.reload()"
+       
       >
         <ul class="list" aria-label="Approval queue">
           <li v-for="item in items" :key="item.approval_id">
@@ -266,11 +254,7 @@ function select(item: ApprovalItem): void {
     </section>
 
     <section v-if="!selected" class="panel glass-panel" aria-label="Approval detail">
-      <div class="empty-state">
-        <AppIcon name="inbox" :size="24" class="empty-state-icon" />
-        <p class="empty-state-title">Nothing selected</p>
-        <p class="empty-state-text">Select an approval in the queue to review it.</p>
-      </div>
+      <StateBlock empty empty-title="Nothing selected" empty-text="Select an approval in the queue to review it." />
     </section>
     <section v-else class="panel glass-panel" aria-labelledby="detail-title">
       <div class="panel-header">
@@ -384,10 +368,7 @@ function select(item: ApprovalItem): void {
             <input id="minutes" v-model.number="reviewMinutes" type="number" min="0" step="0.5" class="input" />
           </div>
         </div>
-        <div v-if="decision.error.value" class="notice tone-danger" role="alert">
-          <AppIcon name="alert" class="notice-icon" />
-          <div class="notice-content">{{ decision.error.value }}</div>
-        </div>
+        <UiNotice v-if="decision.error.value" tone="danger" role="alert">{{ decision.error.value }}</UiNotice>
         <div class="d-flex flex-wrap gap-2">
           <template v-if="!editing">
             <button type="button" class="btn btn-primary" :disabled="decision.busy.value" @click="submit('approve')">
@@ -431,7 +412,7 @@ function select(item: ApprovalItem): void {
     </section>
   </div>
 
-  <ModalDialog v-if="confirmReject && selected" :title="isQuestion ? 'Reject instead of answering?' : 'Reject this draft?'" size="sm" @close="confirmReject = false">
+  <ModalDialog v-if="confirmReject && selected" :title="`Reject the ${selected.company} ${isQuestion ? 'question instead of answering' : 'draft'}?`" size="sm" @close="confirmReject = false">
     <p>
       Nothing is sent. The task for <strong>{{ selected.company }}</strong> is marked rejected<span v-if="isQuestion">
       and does not re-run</span>.

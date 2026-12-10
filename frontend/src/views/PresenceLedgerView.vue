@@ -15,7 +15,7 @@ import {
   presenceBadge,
 } from '../lib/format'
 import { useAction, useAsync } from '../lib/useAsync'
-import AppIcon from '../components/AppIcon.vue'
+import UiNotice from '../components/UiNotice.vue'
 
 const presence = useAsync(() => api.getPresence())
 const workloads = useAsync(() => api.listWorkloads())
@@ -113,7 +113,7 @@ async function exportTimesheet(): Promise<void> {
             <button type="button" class="btn btn-sm" :disabled="presence.loading.value" @click="presence.reload()">Refresh</button>
           </div>
         </div>
-        <StateBlock :loading="presence.loading.value && !presence.data.value" :error="presence.error.value" @retry="presence.reload()">
+        <StateBlock :source="presence">
           <div v-if="presence.data.value" class="panel-body">
             <div class="d-flex align-items-center gap-3 mb-2">
               <span class="pill pill-lg" :class="presenceBadge[presence.data.value.status]">
@@ -137,7 +137,7 @@ async function exportTimesheet(): Promise<void> {
     <div class="col-lg-8">
       <div class="panel glass-panel h-100">
         <div class="panel-header"><h3 class="panel-title">Compliance</h3></div>
-        <StateBlock :loading="compliance.loading.value && !compliance.data.value" :error="compliance.error.value" @retry="compliance.reload()">
+        <StateBlock :source="compliance">
           <div v-if="compliance.data.value" class="panel-body">
             <div class="row g-3 small">
               <div class="col-md-6">
@@ -197,12 +197,21 @@ async function exportTimesheet(): Promise<void> {
   <div class="panel glass-panel">
     <div class="panel-header flex-wrap gap-2">
       <h3 class="panel-title me-auto">Time ledger</h3>
-      <select v-model="filters.workload_id" class="select input-sm w-auto" style="max-width: 16rem" aria-label="Workload">
-        <option value="">All workloads</option>
-        <option v-for="w in workloads.data.value ?? []" :key="w.id" :value="w.id">{{ w.company }} &middot; {{ w.role }}</option>
-      </select>
-      <input v-model="filters.from" type="date" class="input input-sm w-auto" aria-label="From" />
-      <input v-model="filters.to" type="date" class="input input-sm w-auto" aria-label="To" />
+      <div>
+        <label class="field-label" for="presence-workload">Workload</label>
+        <select id="presence-workload" v-model="filters.workload_id" class="select input-sm w-auto" style="max-width: 16rem">
+          <option value="">All workloads</option>
+          <option v-for="w in workloads.data.value ?? []" :key="w.id" :value="w.id">{{ w.company }} &middot; {{ w.role }}</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="presence-from">From</label>
+        <input id="presence-from" v-model="filters.from" type="date" class="input input-sm w-auto" />
+      </div>
+      <div>
+        <label class="field-label" for="presence-to">To</label>
+        <input id="presence-to" v-model="filters.to" type="date" class="input input-sm w-auto" />
+      </div>
       <button
         type="button"
         class="btn btn-sm"
@@ -212,14 +221,14 @@ async function exportTimesheet(): Promise<void> {
       >Timesheet</button>
       <button type="button" class="btn btn-sm btn-primary" @click="adding = true">Log time</button>
     </div>
-    <div v-if="sheetAction.error.value" class="notice tone-danger m-3"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ sheetAction.error.value }}</div></div>
+    <UiNotice v-if="sheetAction.error.value" tone="danger" class="m-3">{{ sheetAction.error.value }}</UiNotice>
     <StateBlock
-      :loading="entries.loading.value && !entries.data.value"
-      :error="entries.error.value"
+      :source="entries"
+     
       :empty="rows.length === 0"
       empty-title="No time recorded in this range"
       empty-text="Log time worked; billable hours can never overlap across engagements."
-      @retry="entries.reload()"
+     
     >
       <div class="panel-sheet table-scroll">
         <table class="data-table">
@@ -290,7 +299,7 @@ async function exportTimesheet(): Promise<void> {
         <label class="field-label" for="te-desc">Description</label>
         <input id="te-desc" v-model="entry.description" class="input" />
       </div>
-      <div v-if="addAction.error.value" class="notice tone-danger mt-3 mb-0"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ addAction.error.value }}</div></div>
+      <UiNotice v-if="addAction.error.value" tone="danger" class="mt-3 mb-0">{{ addAction.error.value }}</UiNotice>
     </form>
     <template #footer>
       <button type="button" class="btn" @click="adding = false">Cancel</button>

@@ -3,7 +3,7 @@
 // packet and any drafted documents. Unknown keys are shown as stored.
 import { computed, ref } from 'vue'
 import { humanize } from '../lib/format'
-import AppIcon from './AppIcon.vue'
+import UiNotice from './UiNotice.vue'
 
 const props = defineProps<{ payload: Record<string, unknown> }>()
 
@@ -55,12 +55,9 @@ const showAgreement = ref(false)
       <span v-if="payload.state">State: <strong>{{ payload.state }}</strong></span>
       <span v-if="payload.name" class="ms-3">Name: <strong>{{ payload.name }}</strong></span>
     </div>
-    <div v-if="warnings.length" class="notice tone-warning py-2 mb-2">
-      <AppIcon name="alert" class="notice-icon" />
-      <div class="notice-content">
-        <div v-for="w in warnings" :key="w">{{ w }}</div>
-      </div>
-    </div>
+    <UiNotice v-if="warnings.length" tone="warning" class="py-2 mb-2">
+      <div v-for="w in warnings" :key="w">{{ w }}</div>
+    </UiNotice>
     <div v-if="reasons.length" class="mb-2">
       <div class="fw-semibold">Why</div>
       <ul class="mb-0 ps-3"><li v-for="r in reasons" :key="r">{{ r }}</li></ul>

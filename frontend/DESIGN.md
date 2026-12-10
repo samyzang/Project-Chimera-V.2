@@ -124,12 +124,17 @@ Prose (drafts, explanations) is capped at 72ch.
   (solid red, only inside a confirmation), `danger-quiet` (red text and border, opens a
   confirmation). Labels are verb + object ("Approve transfer", "Record my submission").
   Busy shows a spinner and keeps the label. Disabled is 50% and `cursor: not-allowed`.
-- **Icon button**: 40px square, always with `aria-label` and a tooltip `title`.
+- **Icon button**: 44px square (32px in dense toolbars), always with `aria-label`; the
+  same text shows as a tooltip on hover and on keyboard focus (never `title`). The tooltip
+  exists only while shown, so it never widens the page.
 - **Field**: label above, 40px input on a sheet fill with a 3:1 border, hint below in
   `--text-xs`, error in danger text with `aria-invalid`. Required fields marked with "*".
 - **Pill**: status only, opaque, `--radius-full`, 12–13px medium. Never around static metadata.
-- **Notice**: sheet fill, 3px tone bar, tone icon, title + body. `role="alert"` for errors,
-  `role="status"` for results.
+- **Notice**: one component, `UiNotice`: sheet fill, 3px tone bar, tone icon (set by the
+  tone, so a warning never appears without one), title + body, optional action and dismiss.
+  `role="alert"` for errors, `role="status"` for results.
+- **Data states**: `StateBlock` takes a `useAsync` source and renders skeleton, error with
+  Try again, or empty state inside the same frame.
 - **Panel**: tier 2, header (title, count, actions) + body. A list or table inside a panel is
   framed by hairlines.
 - **Data table**: tier 3 sheet, 14px cells, hairline rows, sticky-free, horizontal scroll on

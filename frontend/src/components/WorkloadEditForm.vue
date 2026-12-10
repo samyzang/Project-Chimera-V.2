@@ -11,7 +11,7 @@ import { AI_USE_POLICIES, DATA_CLASSES, PAY_BASES, WORKLOAD_STATUSES } from '../
 import { humanize } from '../lib/format'
 import { formatMoney, moneyInputProblem, normalizeMoneyInput, toCents } from '../lib/money'
 import { useAction, useAsync } from '../lib/useAsync'
-import AppIcon from './AppIcon.vue'
+import UiNotice from './UiNotice.vue'
 
 const props = defineProps<{ workload: Workload; llcName: string | null }>()
 const emit = defineEmits<{ saved: []; cancel: [] }>()
@@ -190,15 +190,12 @@ async function savePolicy(): Promise<void> {
     </li>
   </ul>
 
-  <div v-if="current.error.value" class="notice tone-danger" role="alert">
-    <AppIcon name="alert" class="notice-icon" />
-    <div class="notice-content">
-      <div class="d-flex align-items-start gap-3">
-        <div class="flex-fill">Could not load this workload: {{ current.error.value }}</div>
-        <button type="button" class="btn btn-sm" @click="current.reload()">Retry</button>
-      </div>
+  <UiNotice v-if="current.error.value" tone="danger" role="alert">
+    <div class="d-flex align-items-start gap-3">
+      <div class="flex-fill">Could not load this workload: {{ current.error.value }}</div>
+      <button type="button" class="btn btn-sm" @click="current.reload()">Retry</button>
     </div>
-  </div>
+  </UiNotice>
   <div v-else-if="!current.data.value" class="d-flex align-items-center gap-2 py-3 text-secondary">
     <span class="spinner" aria-hidden="true"></span> Loading the workload&hellip;
   </div>
@@ -252,8 +249,8 @@ async function savePolicy(): Promise<void> {
     <p class="text-secondary small mt-3 mb-0">
       Fields show the saved values. Only the fields you change are sent; clear a field to remove its value.
     </p>
-    <div v-if="detailsAction.error.value" class="notice tone-danger mt-3 mb-0"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ detailsAction.error.value }}</div></div>
-    <div v-if="detailsSaved" class="notice tone-success mt-3 mb-0"><AppIcon name="check" class="notice-icon" /><div class="notice-content">Saved.</div></div>
+    <UiNotice v-if="detailsAction.error.value" tone="danger" class="mt-3 mb-0">{{ detailsAction.error.value }}</UiNotice>
+    <UiNotice v-if="detailsSaved" tone="success" class="mt-3 mb-0">Saved.</UiNotice>
     <div class="d-flex justify-content-end gap-2 mt-3">
       <button type="button" class="btn" @click="emit('cancel')">Close</button>
       <button type="submit" class="btn btn-primary" :disabled="!detailsChanged || !detailsValid || detailsAction.busy.value">Save details</button>
@@ -273,7 +270,7 @@ async function savePolicy(): Promise<void> {
         <dt>AI disclosure required</dt><dd>{{ current.data.value.disclosure_required ? 'Yes' : 'No' }}</dd>
         <dt>Jurisdiction</dt><dd>{{ current.data.value.jurisdiction }}</dd>
       </dl>
-      <div v-if="policySaved" class="notice tone-success mt-3 mb-0"><AppIcon name="check" class="notice-icon" /><div class="notice-content">Policy saved.</div></div>
+      <UiNotice v-if="policySaved" tone="success" class="mt-3 mb-0">Policy saved.</UiNotice>
       <div class="d-flex justify-content-end gap-2 mt-3">
         <button type="button" class="btn" @click="emit('cancel')">Close</button>
         <button type="button" class="btn btn-primary" @click="startPolicyEdit">Change policy</button>
@@ -318,7 +315,7 @@ async function savePolicy(): Promise<void> {
           <label class="check mb-0"><input v-model="policyForm.allow_cloud_llm" type="checkbox" class="check-input" /><span class="check-label">Cloud models allowed</span></label>
         </div>
       </div>
-      <div v-if="policyAction.error.value" class="notice tone-danger mt-3 mb-0"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ policyAction.error.value }}</div></div>
+      <UiNotice v-if="policyAction.error.value" tone="danger" class="mt-3 mb-0">{{ policyAction.error.value }}</UiNotice>
       <div class="d-flex justify-content-end gap-2 mt-3">
         <button type="button" class="btn" @click="policyForm = null">Cancel</button>
         <button type="submit" class="btn btn-primary" :disabled="!policyChanged || policyAction.busy.value">Save policy</button>

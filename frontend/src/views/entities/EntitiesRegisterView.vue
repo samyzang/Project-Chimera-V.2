@@ -11,7 +11,7 @@ import StateBlock from '../../components/StateBlock.vue'
 import { entityStatusBadge, formatDate, formatDateTime, humanize, utcToday } from '../../lib/format'
 import { formatMoney, moneyInputProblem, normalizeMoneyInput } from '../../lib/money'
 import { useAction, useAsync } from '../../lib/useAsync'
-import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const entities = useAsync(() => api.listEntities())
 const aggregate = useAsync(() => api.getAggregateSize())
@@ -106,13 +106,9 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
 </script>
 
 <template>
-  <div v-if="notice" class="notice tone-success" role="status">
-    <AppIcon name="check" class="notice-icon" />
-    <div class="notice-content">
-      {{ notice }}
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
-  </div>
+  <UiNotice v-if="notice" tone="success" role="status" dismissible @dismiss="notice = null">
+    {{ notice }}
+  </UiNotice>
 
   <div class="panel glass-panel mb-3" data-test="aggregate-size">
     <div class="panel-header">
@@ -127,7 +123,7 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
         are added up (13 CFR 121.103). A small-business representation uses this combined figure,
         never one entity alone.
       </p>
-      <StateBlock :loading="aggregate.loading.value && !aggregate.data.value" :error="aggregate.error.value" @retry="aggregate.reload()">
+      <StateBlock :source="aggregate">
         <template v-if="aggregate.data.value">
           <div v-if="aggregate.data.value.available && aggregate.data.value.size" class="row g-3">
             <div class="col-sm-6 col-lg-3">
@@ -147,19 +143,16 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
               <div><span class="text-secondary">Register reviewed:</span> {{ formatDateTime(aggregate.data.value.size.register_reviewed_at) }}</div>
             </div>
           </div>
-          <div v-else class="notice tone-warning mb-0" role="alert">
-            <AppIcon name="alert" class="notice-icon" />
-            <div class="notice-content">
-              <div class="notice-title">Combined size is unavailable</div>
-              <div>
-                Small-business set-asides are blocked until every entity&rsquo;s figures are verified and
-                fresh and you have reviewed the register. Why:
-              </div>
-              <ul class="mb-0 mt-1">
-                <li v-for="b in aggregate.data.value.blockers" :key="b">{{ b }}</li>
-              </ul>
+          <UiNotice v-else tone="warning" class="mb-0" role="alert">
+            <div class="notice-title">Combined size is unavailable</div>
+            <div>
+              Small-business set-asides are blocked until every entity&rsquo;s figures are verified and
+              fresh and you have reviewed the register. Why:
             </div>
-          </div>
+            <ul class="mb-0 mt-1">
+              <li v-for="b in aggregate.data.value.blockers" :key="b">{{ b }}</li>
+            </ul>
+          </UiNotice>
         </template>
       </StateBlock>
     </div>
@@ -173,12 +166,12 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
       </div>
     </div>
     <StateBlock
-      :loading="entities.loading.value && !entities.data.value"
-      :error="entities.error.value"
+      :source="entities"
+     
       :empty="rows.length === 0"
       empty-title="The register is empty"
       empty-text="Add every entity you already own or control. Combined size and bids stay blocked until you do."
-      @retry="entities.reload()"
+     
     >
       <template #empty-action>
         <button type="button" class="btn btn-primary" @click="registering = true">Register an existing entity</button>

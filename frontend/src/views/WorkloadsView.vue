@@ -67,12 +67,12 @@ async function onLlcSaved(): Promise<void> {
       <h3 class="panel-title">Workloads</h3>
     </div>
     <StateBlock
-      :loading="workloads.loading.value && !workloads.data.value"
-      :error="workloads.error.value"
+      :source="workloads"
+     
       :empty="(workloads.data.value ?? []).length === 0"
       empty-title="No workloads yet"
       empty-text="Create one when you win an engagement, or convert an opportunity."
-      @retry="workloads.reload()"
+     
     >
       <div class="panel-sheet table-scroll">
         <table class="data-table">
@@ -125,12 +125,12 @@ async function onLlcSaved(): Promise<void> {
       </div>
     </div>
     <StateBlock
-      :loading="llcProfiles.loading.value && !llcProfiles.data.value"
-      :error="llcProfiles.error.value"
+      :source="llcProfiles"
+     
       :empty="(llcProfiles.data.value ?? []).length === 0"
       empty-title="No LLC profile"
       empty-text="Needed only if you bid on government work. The GovCon gate ignores anything not verified."
-      @retry="llcProfiles.reload()"
+     
     >
       <div class="panel-sheet table-scroll">
         <table class="data-table">

@@ -12,7 +12,7 @@ import { formatMoney, moneyInputProblem, normalizeMoneyInput } from '../../lib/m
 import { useAccounts, useEntities } from '../../lib/register'
 import { describeRule, percentProblem } from '../../lib/treasury'
 import { useAction, useAsync } from '../../lib/useAsync'
-import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const { entities, entityName, existing } = useEntities()
 const { accounts, label: accountLabel, ofEntity, byId: accountsById } = useAccounts()
@@ -126,14 +126,10 @@ const unverified = (r: TransferRule): boolean =>
     </div>
   </div>
 
-  <div v-if="notice" class="notice tone-success" role="status">
-    <AppIcon name="check" class="notice-icon" />
-    <div class="notice-content">
-      {{ notice }}
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
-  </div>
-  <div v-if="pause.error.value" class="notice tone-danger" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ pause.error.value }}</div></div>
+  <UiNotice v-if="notice" tone="success" role="status" dismissible @dismiss="notice = null">
+    {{ notice }}
+  </UiNotice>
+  <UiNotice v-if="pause.error.value" tone="danger" role="alert">{{ pause.error.value }}</UiNotice>
 
   <div class="panel glass-panel">
     <div class="panel-header">
@@ -232,7 +228,7 @@ const unverified = (r: TransferRule): boolean =>
           <input id="ru-d" v-model="form.description" class="input" maxlength="2000" placeholder="Why this rule exists, for the record" />
         </div>
       </div>
-      <div v-if="propose.error.value" class="notice tone-danger mt-3 mb-0" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ propose.error.value }}</div></div>
+      <UiNotice v-if="propose.error.value" tone="danger" class="mt-3 mb-0" role="alert">{{ propose.error.value }}</UiNotice>
     </form>
     <template #footer>
       <span v-if="problems.length && form.entity_id" class="small text-secondary me-auto">{{ problems[0] }}</span>

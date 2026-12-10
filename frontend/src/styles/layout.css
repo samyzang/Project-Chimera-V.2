@@ -48,6 +48,17 @@
   border-radius: var(--radius-xl);
 }
 
+.rail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.rail-close {
+  display: none;
+}
+
 .rail-brand {
   display: flex;
   align-items: center;
@@ -137,17 +148,26 @@
   margin-left: calc(var(--rail-wide) + var(--space-3));
 }
 
-/* Medium: the rail compacts to icons with tooltips. */
-@media (max-width: 1279.98px) {
+/* Medium: the rail compacts to icons with tooltips. Labels stay in the
+   accessibility tree so every control keeps its name. */
+@media (min-width: 768px) and (max-width: 1279.98px) {
   .rail {
     width: var(--rail-compact);
     padding-inline: var(--space-2);
     align-items: center;
   }
 
-  .rail .nav-label,
   .rail .brand-text {
     display: none;
+  }
+
+  .rail .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .rail .rail-brand {
@@ -180,8 +200,9 @@
   }
 }
 
-@media (min-width: 1280px) {
-  .rail [data-tip]::after {
+/* Wide and narrow show the labels, so the rail needs no tooltips. */
+@media (min-width: 1280px), (max-width: 767.98px) {
+  .rail [data-tip]:is(:hover, :focus-visible)::after {
     display: none;
   }
 }
@@ -192,8 +213,22 @@
 }
 
 @media (max-width: 767.98px) {
-  .rail {
+  .rail:not(.open) {
     display: none;
+  }
+
+  .rail.open {
+    z-index: 101;
+    top: var(--space-2);
+    bottom: var(--space-2);
+    left: var(--space-2);
+    width: min(20rem, calc(100vw - 3rem));
+    overflow-y: auto;
+    animation: drawer-in var(--dur-3) var(--ease-out);
+  }
+
+  .rail.open .rail-close {
+    display: inline-flex;
   }
 
   .with-rail .main {
@@ -217,29 +252,6 @@
     padding: 0;
     margin-right: auto;
   }
-}
-
-/* Drawer (phone nav) */
-.drawer {
-  position: fixed;
-  z-index: 101;
-  top: var(--space-2);
-  bottom: var(--space-2);
-  left: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  width: min(20rem, calc(100vw - 3rem));
-  padding: var(--space-4) var(--space-3);
-  border-radius: var(--radius-xl);
-  overflow-y: auto;
-  animation: drawer-in var(--dur-3) var(--ease-out);
-}
-
-.drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 0 var(--space-3) var(--space-2);
 }
 
 @keyframes drawer-in {
@@ -274,6 +286,10 @@
   display: grid;
   gap: var(--space-6);
   align-items: start;
+}
+
+.split > * {
+  min-width: 0;
 }
 
 @media (min-width: 1024px) {
@@ -424,6 +440,7 @@
 .fw-semibold { font-weight: var(--weight-semibold); }
 .tabular { font-variant-numeric: tabular-nums; }
 .mono { font-size: 0.8125rem; overflow-wrap: anywhere; }
+.data-table .mono { overflow-wrap: normal; white-space: nowrap; }
 .text-secondary { color: var(--text-secondary); }
 .text-muted { color: var(--text-muted); }
 .text-accent { color: var(--accent); }

@@ -17,10 +17,6 @@ export function resolveTheme(stored: string | null, systemPrefersDark: boolean):
   return systemPrefersDark ? 'dark' : 'light'
 }
 
-function systemPrefersDark(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
-}
-
 function apply(value: Theme): void {
   theme.value = value
   document.documentElement.setAttribute('data-theme', value)
@@ -33,13 +29,12 @@ function applyTransparency(reduced: boolean): void {
 }
 
 export function applyStoredTheme(): void {
-  apply(resolveTheme(window.localStorage.getItem(THEME_KEY), systemPrefersDark()))
-  applyTransparency(window.localStorage.getItem(TRANSPARENCY_KEY) === 'reduced')
-  if (typeof window.matchMedia === 'function') {
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', (event) => {
-      if (!window.localStorage.getItem(THEME_KEY)) apply(event.matches ? 'dark' : 'light')
-    })
-  }
+  const system = window.matchMedia?.('(prefers-color-scheme: dark)')
+  apply(resolveTheme(window.localStorage.getItem(THEME_KEY), !!system?.matches))
+  applyTransparency(!!window.localStorage.getItem(TRANSPARENCY_KEY))
+  system?.addEventListener?.('change', (event) => {
+    if (!window.localStorage.getItem(THEME_KEY)) apply(event.matches ? 'dark' : 'light')
+  })
 }
 
 export function toggleTheme(): void {

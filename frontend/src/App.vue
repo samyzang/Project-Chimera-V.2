@@ -14,15 +14,16 @@ const router = useRouter()
 const ready = computed(() => route.matched.length > 0)
 const signedIn = computed(() => ready.value && route.name !== 'signin')
 
-const nav: { to: string; label: string; icon: IconName }[] = [
-  { to: '/approvals', label: 'Approvals', icon: 'approvals' },
-  { to: '/opportunities', label: 'Opportunities', icon: 'opportunities' },
-  { to: '/workloads', label: 'Workloads', icon: 'workloads' },
-  { to: '/applications', label: 'Applications', icon: 'applications' },
-  { to: '/entities', label: 'Entities', icon: 'entities' },
-  { to: '/money', label: 'Money', icon: 'money' },
-  { to: '/swarm', label: 'Swarm', icon: 'swarm' },
-  { to: '/presence', label: 'Presence & ledger', icon: 'presence' },
+// Each route's icon shares its name with the path.
+const nav: { to: `/${IconName}`; label: string }[] = [
+  { to: '/approvals', label: 'Approvals' },
+  { to: '/opportunities', label: 'Opportunities' },
+  { to: '/workloads', label: 'Workloads' },
+  { to: '/applications', label: 'Applications' },
+  { to: '/entities', label: 'Entities' },
+  { to: '/money', label: 'Money' },
+  { to: '/swarm', label: 'Swarm' },
+  { to: '/presence', label: 'Presence & ledger' },
 ]
 
 function countFor(to: string): { value: number; label: string } | null {
@@ -36,8 +37,7 @@ function countFor(to: string): { value: number; label: string } | null {
 }
 
 const menuOpen = ref(false)
-const themeLabel = computed(() => (theme.value === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'))
-const glassLabel = computed(() => (reduceTransparency.value ? 'Turn glass back on' : 'Reduce transparency'))
+const themeLabel = computed(() => (theme.value === 'dark' ? 'Light theme' : 'Dark theme'))
 
 watch(
   () => route.fullPath,
@@ -65,7 +65,7 @@ const drawer = ref<HTMLElement | null>(null)
 async function openMenu(): Promise<void> {
   menuOpen.value = true
   await nextTick()
-  drawer.value?.querySelector<HTMLElement>('a.active, a, button')?.focus()
+  drawer.value?.querySelector<HTMLElement>('a.active, .nav-link')?.focus()
 }
 
 function closeMenu(): void {
@@ -85,61 +85,13 @@ function onDrawerKey(event: KeyboardEvent): void {
   <div v-else-if="signedIn" class="app with-rail">
     <a class="skip-link" href="#main">Skip to main content</a>
 
-    <!-- Wide and medium: a fixed glass rail. -->
-    <nav class="rail glass-chrome" aria-label="Main">
-      <RouterLink to="/approvals" class="rail-brand" aria-label="Chimera Command Center, go to Approvals">
-        <BrandMark :size="32" />
-        <span class="brand-text">
-          <span class="brand-name">Chimera</span>
-          <span class="brand-sub">Command Center</span>
-        </span>
-      </RouterLink>
-      <ul class="nav">
-        <li v-for="item in nav" :key="item.to">
-          <RouterLink
-            :to="item.to"
-            class="nav-link"
-            active-class="active"
-            :data-tip="item.label"
-            data-tip-side="right"
-          >
-            <AppIcon :name="item.icon" />
-            <span class="nav-label">{{ item.label }}</span>
-            <span v-if="countFor(item.to)" class="count" :aria-label="countFor(item.to)?.label">{{ countFor(item.to)?.value }}</span>
-          </RouterLink>
-        </li>
-      </ul>
-      <div class="rail-foot">
-        <button type="button" class="nav-link" :data-tip="themeLabel" data-tip-side="right" :aria-label="themeLabel" @click="toggleTheme">
-          <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" />
-          <span class="nav-label">{{ theme === 'dark' ? 'Light theme' : 'Dark theme' }}</span>
-        </button>
-        <button
-          type="button"
-          class="nav-link"
-          :data-tip="glassLabel"
-          data-tip-side="right"
-          :aria-label="glassLabel"
-          :aria-pressed="reduceTransparency"
-          @click="toggleTransparency"
-        >
-          <AppIcon :name="reduceTransparency ? 'solid' : 'glass'" />
-          <span class="nav-label">Reduce transparency</span>
-        </button>
-        <button type="button" class="nav-link" data-tip="Sign out" data-tip-side="right" aria-label="Sign out" @click="signOut">
-          <AppIcon name="signout" />
-          <span class="nav-label">Sign out</span>
-        </button>
-      </div>
-    </nav>
-
-    <!-- Narrow: a sticky glass top bar and a nav drawer. -->
+    <!-- Narrow: a sticky glass top bar; its menu button opens the rail as a drawer. -->
     <header class="topbar glass-chrome">
-      <RouterLink to="/approvals" class="rail-brand" aria-label="Chimera Command Center, go to Approvals">
+      <RouterLink to="/approvals" class="rail-brand">
         <BrandMark :size="28" />
         <span class="brand-name">Chimera</span>
       </RouterLink>
-      <RouterLink v-if="pendingCount" to="/approvals" class="btn btn-quiet btn-sm" :aria-label="`${pendingCount} pending approvals`">
+      <RouterLink v-if="pendingCount" to="/approvals" class="btn btn-quiet btn-sm">
         <span class="count">{{ pendingCount }}</span> pending
       </RouterLink>
       <button
@@ -148,58 +100,70 @@ function onDrawerKey(event: KeyboardEvent): void {
         class="btn btn-quiet btn-icon"
         aria-label="Open navigation"
         :aria-expanded="menuOpen"
-        aria-controls="nav-drawer"
+        aria-controls="nav-rail"
         @click="openMenu"
       >
         <AppIcon name="menu" :size="22" />
       </button>
     </header>
+    <div v-if="menuOpen" class="dialog-backdrop rail-scrim" @click="closeMenu"></div>
 
-    <template v-if="menuOpen">
-      <div class="dialog-backdrop" @click="closeMenu"></div>
-      <nav
-        id="nav-drawer"
-        ref="drawer"
-        class="drawer glass-chrome"
-        aria-label="Main"
-        role="dialog"
-        aria-modal="true"
-        @keydown="onDrawerKey"
-      >
-        <div class="drawer-head">
-          <span class="d-flex align-items-center gap-2">
-            <BrandMark :size="28" />
+    <!-- Wide: a fixed glass rail. Medium: icons with tooltips. Narrow: the drawer. -->
+    <nav
+      id="nav-rail"
+      ref="drawer"
+      class="rail glass-chrome"
+      :class="{ open: menuOpen }"
+      aria-label="Main"
+      :role="menuOpen ? 'dialog' : undefined"
+      :aria-modal="menuOpen ? 'true' : undefined"
+      @keydown="menuOpen && onDrawerKey($event)"
+    >
+      <div class="rail-head">
+        <RouterLink to="/approvals" class="rail-brand">
+          <BrandMark :size="32" />
+          <span class="brand-text">
             <span class="brand-name">Chimera</span>
+            <span class="brand-sub">Command Center</span>
           </span>
-          <button type="button" class="btn btn-quiet btn-icon" aria-label="Close navigation" @click="closeMenu">
-            <AppIcon name="close" />
-          </button>
-        </div>
-        <ul class="nav">
-          <li v-for="item in nav" :key="item.to">
-            <RouterLink :to="item.to" class="nav-link" active-class="active">
-              <AppIcon :name="item.icon" />
-              <span class="nav-label">{{ item.label }}</span>
-              <span v-if="countFor(item.to)" class="count" :aria-label="countFor(item.to)?.label">{{ countFor(item.to)?.value }}</span>
-            </RouterLink>
-          </li>
-        </ul>
-        <div class="rail-foot">
-          <button type="button" class="nav-link" @click="toggleTheme">
-            <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" />
-            <span class="nav-label">{{ theme === 'dark' ? 'Light theme' : 'Dark theme' }}</span>
-          </button>
-          <button type="button" class="nav-link" :aria-pressed="reduceTransparency" @click="toggleTransparency">
-            <AppIcon :name="reduceTransparency ? 'solid' : 'glass'" />
-            <span class="nav-label">Reduce transparency</span>
-          </button>
-          <button type="button" class="nav-link" @click="signOut">
-            <AppIcon name="signout" />
-            <span class="nav-label">Sign out</span>
-          </button>
-        </div>
-      </nav>
-    </template>
+        </RouterLink>
+        <button type="button" class="btn btn-quiet btn-icon rail-close" aria-label="Close navigation" @click="closeMenu">
+          <AppIcon name="close" />
+        </button>
+      </div>
+      <ul class="nav">
+        <li v-for="item in nav" :key="item.to">
+          <RouterLink :to="item.to" class="nav-link" active-class="active" :data-tip="item.label">
+            <AppIcon :name="item.to.slice(1) as IconName" />
+            <span class="nav-label">{{ item.label }}</span>
+            <template v-if="countFor(item.to)">
+              <span class="count" aria-hidden="true">{{ countFor(item.to)?.value }}</span>
+              <span class="visually-hidden">, {{ countFor(item.to)?.label }}</span>
+            </template>
+          </RouterLink>
+        </li>
+      </ul>
+      <div class="rail-foot">
+        <button type="button" class="nav-link" :data-tip="themeLabel" @click="toggleTheme">
+          <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" />
+          <span class="nav-label">{{ themeLabel }}</span>
+        </button>
+        <button
+          type="button"
+          class="nav-link"
+          data-tip="Reduce transparency"
+          :aria-pressed="reduceTransparency"
+          @click="toggleTransparency"
+        >
+          <AppIcon :name="reduceTransparency ? 'solid' : 'glass'" />
+          <span class="nav-label">Reduce transparency</span>
+        </button>
+        <button type="button" class="nav-link" data-tip="Sign out" @click="signOut">
+          <AppIcon name="signout" />
+          <span class="nav-label">Sign out</span>
+        </button>
+      </div>
+    </nav>
 
     <main id="main" class="main" tabindex="-1">
       <div class="page">

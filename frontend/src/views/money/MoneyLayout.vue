@@ -10,6 +10,7 @@ import { flagCount } from '../../lib/pending'
 import { useEntities } from '../../lib/register'
 import { useAsync } from '../../lib/useAsync'
 import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const tabs = [
   { to: '/money', label: 'Accounts', exact: true },
@@ -45,11 +46,12 @@ const rows = computed(() => flags.data.value ?? [])
     </ul>
   </nav>
 
-  <div v-if="flags.error.value" class="notice tone-warning" role="alert">
-    <AppIcon name="alert" class="notice-icon" />
-    <div class="notice-content">Could not check for unexpected bank activity: {{ flags.error.value }}</div>
-    <button type="button" class="btn btn-sm btn-secondary" @click="flags.reload()">Try again</button>
-  </div>
+  <UiNotice v-if="flags.error.value" tone="warning" role="alert">
+    Could not check for unexpected bank activity: {{ flags.error.value }}
+    <template #action>
+      <button type="button" class="btn btn-sm btn-secondary" @click="flags.reload()">Try again</button>
+    </template>
+  </UiNotice>
   <section v-else-if="rows.length" class="panel glass-panel flag-panel" data-test="bank-flags" aria-labelledby="flags-title">
     <div class="panel-header band tone-danger">
       <AppIcon name="flag" class="text-danger" />
@@ -64,7 +66,7 @@ const rows = computed(() => flags.data.value ?? [])
       Check each one in your bank&rsquo;s own app now. If you did not make it either, call the bank from a
       number you already trust. Chimera does not act on these.
     </div>
-    <div class="panel-sheet table-scroll">
+    <div class="panel-sheet table-scroll" tabindex="0" role="region" aria-labelledby="flags-title">
       <table class="data-table">
         <thead>
           <tr><th>Posted</th><th>Entity</th><th class="text-end">Amount</th><th>Counterparty</th><th>Why flagged</th><th>Bank status</th></tr>

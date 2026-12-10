@@ -14,6 +14,7 @@ import { useAccounts, useEntities } from '../../lib/register'
 import { describeRule } from '../../lib/treasury'
 import { useAction, useAsync } from '../../lib/useAsync'
 import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const statusFilter = ref<TransferStatus | ''>('')
 const { entities, entityName, existing } = useEntities()
@@ -99,13 +100,9 @@ async function onRequested(t: Transfer): Promise<void> {
 </script>
 
 <template>
-  <div v-if="notice" class="notice" :class="`tone-${notice.tone}`" role="status">
-    <AppIcon :name="notice.tone === 'success' ? 'check' : 'alert'" class="notice-icon" />
-    <div class="notice-content">
-      {{ notice.text }}
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
-  </div>
+  <UiNotice v-if="notice" :tone="notice.tone" role="status" dismissible @dismiss="notice = null">
+    {{ notice.text }}
+  </UiNotice>
 
   <div class="panel glass-panel">
     <div class="panel-header">
@@ -119,7 +116,7 @@ async function onRequested(t: Transfer): Promise<void> {
           <option value="">Any status</option>
           <option v-for="s in TRANSFER_STATUSES" :key="s" :value="s">{{ humanize(s) }}</option>
         </select>
-        <button type="button" class="btn btn-sm btn-secondary btn-icon" aria-label="Refresh transfers" data-tip="Refresh transfers" :disabled="transfers.loading.value" @click="transfers.reload()"><AppIcon name="refresh" :size="18" /></button>
+        <button type="button" class="btn btn-sm btn-secondary btn-icon" aria-label="Refresh transfers" :disabled="transfers.loading.value" @click="transfers.reload()"><AppIcon name="refresh" :size="18" /></button>
         <button type="button" class="btn btn-sm btn-secondary" :disabled="!existing.length" @click="requesting = 'draw'">Request an owner draw</button>
         <button type="button" class="btn btn-sm btn-primary" :disabled="!existing.length" @click="requesting = 'transfer'">Request a transfer</button>
       </div>
@@ -166,7 +163,7 @@ async function onRequested(t: Transfer): Promise<void> {
                 <div v-if="t.source_transaction_id" class="text-secondary">From deposit <span class="mono">{{ t.source_transaction_id }}</span></div>
               </td>
               <td><span class="pill" :class="transferStatusBadge[t.status]">{{ humanize(t.status) }}</span></td>
-              <td class="small text-nowrap">
+              <td class="small">
                 <div v-if="t.requested_by"><span class="text-secondary">Requested</span> {{ t.requested_by }}</div>
                 <div v-if="t.approved_by"><span class="text-secondary">Approved</span> {{ t.approved_by }}, {{ formatDateTime(t.approved_at) }}</div>
                 <div v-else-if="t.within_rule_limits && t.status !== 'PROPOSED'"><span class="text-secondary">Approved</span> by the standing rule</div>
@@ -176,7 +173,7 @@ async function onRequested(t: Transfer): Promise<void> {
                 <div v-if="t.status === 'PROPOSED'" class="text-secondary">Waiting for you</div>
               </td>
               <td class="text-nowrap">
-                <div v-if="t.status === 'PROPOSED'" class="btn-group flex-nowrap">
+                <div v-if="t.status === 'PROPOSED'" class="d-flex flex-column gap-2">
                   <button type="button" class="btn btn-sm btn-primary" data-test="approve-transfer" @click="open('approve', t)">Approve&hellip;</button>
                   <button type="button" class="btn btn-sm btn-danger-quiet" @click="open('reject', t)">Reject&hellip;</button>
                 </div>

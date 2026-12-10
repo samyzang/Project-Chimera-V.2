@@ -6,7 +6,7 @@ import { api } from '../api'
 import type { CredentialRecord, LLCProfile, LLCProfileIn, SamEntityStatus } from '../api/types'
 import { SAM_STATUS_KEY } from '../api/types'
 import { useAction } from '../lib/useAsync'
-import AppIcon from './AppIcon.vue'
+import UiNotice from './UiNotice.vue'
 
 const props = defineProps<{ profile?: LLCProfile | null }>()
 const emit = defineEmits<{ saved: [profile: LLCProfile]; cancel: [] }>()
@@ -168,12 +168,9 @@ async function submit(): Promise<void> {
       </div>
     </div>
 
-    <div v-if="validation || action.error.value" class="notice tone-danger mt-3 mb-0" role="alert">
-      <AppIcon name="alert" class="notice-icon" />
-      <div class="notice-content">
-        {{ validation ?? action.error.value }}
-      </div>
-    </div>
+    <UiNotice v-if="validation || action.error.value" tone="danger" class="mt-3 mb-0" role="alert">
+      {{ validation ?? action.error.value }}
+    </UiNotice>
     <div class="d-flex justify-content-end gap-2 mt-4">
       <button type="button" class="btn" @click="emit('cancel')">Cancel</button>
       <button type="submit" class="btn btn-primary" :disabled="action.busy.value">

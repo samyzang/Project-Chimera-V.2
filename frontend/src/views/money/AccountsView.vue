@@ -12,7 +12,7 @@ import { formatDateTime, humanize } from '../../lib/format'
 import { useEntities } from '../../lib/register'
 import { tokenEnvProblem } from '../../lib/treasury'
 import { useAction, useAsync } from '../../lib/useAsync'
-import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const { entities, entityName, existing } = useEntities()
 const accounts = useAsync(() => api.listAccounts())
@@ -86,13 +86,9 @@ async function confirmVerify(name: string): Promise<void> {
 </script>
 
 <template>
-  <div v-if="notice" class="notice tone-success" role="status">
-    <AppIcon name="check" class="notice-icon" />
-    <div class="notice-content">
-      {{ notice }}
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
-  </div>
+  <UiNotice v-if="notice" tone="success" role="status" dismissible @dismiss="notice = null">
+    {{ notice }}
+  </UiNotice>
 
   <div class="panel glass-panel">
     <div class="panel-header">
@@ -192,18 +188,15 @@ async function confirmVerify(name: string): Promise<void> {
           <div v-if="form.token_env && tokenProblem" class="field-error">{{ tokenProblem }}</div>
         </div>
         <div class="col-12">
-          <div class="notice tone-info mb-0 small">
-            <AppIcon name="info" class="notice-icon" />
-            <div class="notice-content">
-              <strong>Enter a variable name, never a token.</strong> Put the entity&rsquo;s own bank token in the
-              server&rsquo;s environment (.env) under a name like <span class="mono">MERCURY_TOKEN_ACME</span>, and
-              enter only that name here. Use a read-only token for syncing; for transfers, a custom token with no
-              recipient-management scope and an IP allowlist.
-            </div>
-          </div>
+          <UiNotice tone="info" class="mb-0 small">
+            <strong>Enter a variable name, never a token.</strong> Put the entity&rsquo;s own bank token in the
+            server&rsquo;s environment (.env) under a name like <span class="mono">MERCURY_TOKEN_ACME</span>, and
+            enter only that name here. Use a read-only token for syncing; for transfers, a custom token with no
+            recipient-management scope and an IP allowlist.
+          </UiNotice>
         </div>
       </div>
-      <div v-if="register.error.value" class="notice tone-danger mt-3 mb-0" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ register.error.value }}</div></div>
+      <UiNotice v-if="register.error.value" tone="danger" class="mt-3 mb-0" role="alert">{{ register.error.value }}</UiNotice>
     </form>
     <template #footer>
       <span v-if="problems.length && (form.entity_id || form.token_env)" class="small text-secondary me-auto">{{ problems[0] }}</span>

@@ -14,12 +14,8 @@ const panel = ref<HTMLElement | null>(null)
 let opener: HTMLElement | null = null
 
 function onKey(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    event.stopPropagation()
-    emit('close')
-  } else if (panel.value) {
-    trapTab(event, panel.value)
-  }
+  if (event.key === 'Escape') emit('close')
+  else if (panel.value) trapTab(event, panel.value)
 }
 
 onMounted(async () => {
@@ -28,10 +24,11 @@ onMounted(async () => {
   await nextTick()
   const root = panel.value
   if (!root) return
-  const preferred = root.querySelector<HTMLElement>('[data-autofocus]')
-  const body = root.querySelector<HTMLElement>('.dialog-body')
-  const target = preferred ?? (body ? focusables(body)[0] : undefined) ?? focusables(root)[0]
-  target?.focus()
+  ;(
+    root.querySelector<HTMLElement>('[data-autofocus]') ??
+    focusables(root.querySelector<HTMLElement>('.dialog-body') ?? root)[0] ??
+    focusables(root)[0]
+  )?.focus()
 })
 
 onBeforeUnmount(() => {
@@ -47,14 +44,14 @@ onBeforeUnmount(() => {
       <div
         ref="panel"
         class="dialog glass-chrome"
-        :class="{ 'dialog-sm': size === 'sm', 'dialog-lg': size === 'lg' }"
+        :class="`dialog-${size}`"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="titleId"
       >
         <div class="dialog-header">
           <h2 :id="titleId" class="dialog-title">{{ title }}</h2>
-          <button type="button" class="btn btn-quiet btn-icon" aria-label="Close dialog" data-tip="Close" @click="emit('close')">
+          <button type="button" class="btn btn-quiet btn-icon" aria-label="Close dialog" @click="emit('close')">
             <AppIcon name="close" />
           </button>
         </div>

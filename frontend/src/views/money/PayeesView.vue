@@ -10,7 +10,7 @@ import { formatDateTime } from '../../lib/format'
 import { useAccounts, useEntities } from '../../lib/register'
 import { DEFAULT_COOLING_OFF_DAYS, payeeReadyAt } from '../../lib/treasury'
 import { useAction, useAsync } from '../../lib/useAsync'
-import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const { entities, entityName } = useEntities()
 const { accounts, byId: accountsById, label: accountLabel } = useAccounts()
@@ -52,22 +52,15 @@ async function confirmLink(name: string): Promise<void> {
 </script>
 
 <template>
-  <div class="notice tone-info" role="note">
-    <AppIcon name="info" class="notice-icon" />
-    <div class="notice-content">
-      <div class="notice-title">Payees are created and changed only in your bank&rsquo;s own app.</div>
-      This list is a read-only copy of each entity&rsquo;s recipients at the bank. Chimera never creates or
-      edits a payee, and model output never becomes one. A new payee, or one whose bank details changed,
-      cools off for {{ DEFAULT_COOLING_OFF_DAYS }} days before Chimera will pay it.
-    </div>
-  </div>
-  <div v-if="notice" class="notice tone-success" role="status">
-    <AppIcon name="check" class="notice-icon" />
-    <div class="notice-content">
-      {{ notice }}
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
-  </div>
+  <UiNotice tone="info" role="note">
+    <div class="notice-title">Payees are created and changed only in your bank&rsquo;s own app.</div>
+    This list is a read-only copy of each entity&rsquo;s recipients at the bank. Chimera never creates or
+    edits a payee, and model output never becomes one. A new payee, or one whose bank details changed,
+    cools off for {{ DEFAULT_COOLING_OFF_DAYS }} days before Chimera will pay it.
+  </UiNotice>
+  <UiNotice v-if="notice" tone="success" role="status" dismissible @dismiss="notice = null">
+    {{ notice }}
+  </UiNotice>
 
   <div class="panel glass-panel">
     <div class="panel-header">

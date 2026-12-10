@@ -8,7 +8,7 @@ import type { AnswerResponse, ApprovalItem } from '../api/types'
 import { ANSWER_MAX, answerBlocker, answerRequestBody } from '../lib/answer'
 import { operatorName, rememberOperator } from '../lib/operator'
 import { useAction } from '../lib/useAsync'
-import AppIcon from './AppIcon.vue'
+import UiNotice from './UiNotice.vue'
 
 const props = defineProps<{ item: ApprovalItem }>()
 /** Review time in minutes, measured by the queue; the user may correct it. */
@@ -64,10 +64,7 @@ async function submit(): Promise<void> {
         <input id="clar-min" v-model.number="minutes" type="number" min="0" step="0.5" class="input" />
       </div>
     </div>
-    <div v-if="action.error.value" class="notice tone-danger mt-3 mb-0" role="alert">
-      <AppIcon name="alert" class="notice-icon" />
-      <div class="notice-content">{{ action.error.value }}</div>
-    </div>
+    <UiNotice v-if="action.error.value" tone="danger" class="mt-3 mb-0" role="alert">{{ action.error.value }}</UiNotice>
     <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
       <button type="submit" class="btn btn-primary" :disabled="blocker !== null || action.busy.value" data-test="send-answer">
         <span v-if="action.busy.value" class="spinner" aria-hidden="true"></span>

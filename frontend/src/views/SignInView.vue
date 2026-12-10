@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, tokens } from '../api'
-import AppIcon from '../components/AppIcon.vue'
 import BrandMark from '../components/BrandMark.vue'
+import UiNotice from '../components/UiNotice.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -53,22 +53,13 @@ async function signIn(): Promise<void> {
         </div>
       </div>
 
-      <div v-if="expired && !error && !unconfigured" class="notice tone-info" role="status">
-        <AppIcon name="info" class="notice-icon" />
-        <div class="notice-content">Your session ended or the token was rejected. Sign in again.</div>
-      </div>
-      <div v-if="unconfigured" class="notice tone-warning" role="alert">
-        <AppIcon name="alert" class="notice-icon" />
-        <div class="notice-content">
-          <span class="notice-title">The server has no API token set</span>
-          The API refuses every call until <code>CHIMERA_API_TOKEN</code> is set in its
-          environment. Add it to <code>.env</code>, restart the API, then sign in with that value.
-        </div>
-      </div>
-      <div v-if="error" class="notice tone-danger" role="alert">
-        <AppIcon name="alert" class="notice-icon" />
-        <div class="notice-content">{{ error }}</div>
-      </div>
+      <UiNotice v-if="expired && !error && !unconfigured" tone="info" role="status">Your session ended or the token was rejected. Sign in again.</UiNotice>
+      <UiNotice v-if="unconfigured" tone="warning" role="alert">
+        <span class="notice-title">The server has no API token set</span>
+        The API refuses every call until <code>CHIMERA_API_TOKEN</code> is set in its
+        environment. Add it to <code>.env</code>, restart the API, then sign in with that value.
+      </UiNotice>
+      <UiNotice v-if="error" tone="danger" role="alert">{{ error }}</UiNotice>
 
       <div class="mb-4">
         <label class="field-label" for="token">API token</label>

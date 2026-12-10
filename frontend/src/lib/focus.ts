@@ -5,7 +5,7 @@ const FOCUSABLE =
   'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export function focusables(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hasAttribute('hidden'))
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE))
 }
 
 /** Keep Tab and Shift+Tab inside `root`. */

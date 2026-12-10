@@ -8,7 +8,7 @@ import ModalDialog from '../components/ModalDialog.vue'
 import StateBlock from '../components/StateBlock.vue'
 import { formatDateTime } from '../lib/format'
 import { useAction, useAsync } from '../lib/useAsync'
-import AppIcon from '../components/AppIcon.vue'
+import UiNotice from '../components/UiNotice.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -70,33 +70,32 @@ async function doRecompile(): Promise<void> {
       <p class="page-lede">Every path ends in your review. Custom designs run only after their dry run passes and you approve them.</p>
     </div>
     <div class="page-tools">
-      <select v-model="workloadId" class="select input-sm w-auto" style="max-width: 18rem" aria-label="Workload">
-        <option value="" disabled>Choose a workload</option>
-        <option v-for="w in workloads.data.value ?? []" :key="w.id" :value="w.id">{{ w.company }} &middot; {{ w.role }}</option>
-      </select>
+      <div>
+        <label class="field-label" for="swarm-workload">Workload</label>
+        <select id="swarm-workload" v-model="workloadId" class="select input-sm w-auto" style="max-width: 18rem">
+          <option value="" disabled>Choose a workload</option>
+          <option v-for="w in workloads.data.value ?? []" :key="w.id" :value="w.id">{{ w.company }} &middot; {{ w.role }}</option>
+        </select>
+      </div>
       <button type="button" class="btn btn-sm" :disabled="!workloadId || recompile.busy.value" @click="doRecompile">
         Recompile
       </button>
     </div>
   </header>
 
-  <div v-if="recompileJob" class="notice tone-info" role="status">
-    <AppIcon name="info" class="notice-icon" />
-    <div class="notice-content">
-      Recompile queued (job <span class="mono">{{ recompileJob }}</span>). The new version appears here when the worker finishes.
-    </div>
-    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="recompileJob = null"><AppIcon name="close" :size="16" /></button>
-  </div>
-  <div v-if="recompile.error.value" class="notice tone-danger"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ recompile.error.value }}</div></div>
-  <div v-if="approve.error.value" class="notice tone-danger"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ approve.error.value }}</div></div>
+  <UiNotice v-if="recompileJob" tone="info" role="status" dismissible @dismiss="recompileJob = null">
+    Recompile queued (job <span class="mono">{{ recompileJob }}</span>). The new version appears here when the worker finishes.
+  </UiNotice>
+  <UiNotice v-if="recompile.error.value" tone="danger">{{ recompile.error.value }}</UiNotice>
+  <UiNotice v-if="approve.error.value" tone="danger">{{ approve.error.value }}</UiNotice>
 
   <StateBlock
-    :loading="workloads.loading.value && !workloads.data.value"
-    :error="workloads.error.value"
+    :source="workloads"
+   
     :empty="(workloads.data.value ?? []).length === 0"
     empty-title="No workloads"
     empty-text="A swarm is built for each engagement once it exists."
-    @retry="workloads.reload()"
+   
   >
     <div class="row g-3">
       <div class="col-lg-3">
