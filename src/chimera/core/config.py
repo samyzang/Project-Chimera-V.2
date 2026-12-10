@@ -56,6 +56,10 @@ class Settings(BaseSettings):
         description="SQLAlchemy async URL. Must use the asyncpg driver.",
     )
     redis_url: str = "redis://localhost:6379/0"
+    beat_schedule_path: str = Field(
+        default="celerybeat-schedule",
+        description="Where the beat scheduler keeps its last-run times; must be writable.",
+    )
 
     # --- LLM ---------------------------------------------------------------
     anthropic_api_key: SecretStr | None = None
@@ -68,6 +72,10 @@ class Settings(BaseSettings):
     )
 
     # --- Agentic infrastructure ------------------------------------------
+    hindsight_enabled: bool = Field(
+        default=True,
+        description="Off: swarms run without long-term memory (no recall, no lesson promotion).",
+    )
     hindsight_base_url: str = "http://localhost:8888"
     hindsight_api_key: SecretStr | None = None
     hindsight_llm_route: LLMRoute = Field(

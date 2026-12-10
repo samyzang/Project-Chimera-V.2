@@ -33,7 +33,9 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 COPY --from=ui /ui/dist ./frontend/dist
 ENV CHIMERA_UI_DIST_DIR=/app/frontend/dist
 
-RUN useradd --create-home --uid 10001 chimera && mkdir -p /app/workspaces && chown chimera /app/workspaces
+RUN useradd --create-home --uid 10001 chimera \
+    && mkdir -p /app/workspaces /app/state && chown chimera /app/workspaces /app/state
+ENV CHIMERA_BEAT_SCHEDULE_PATH=/app/state/celerybeat-schedule
 USER chimera
 EXPOSE 8000
 CMD ["chimera", "serve"]
