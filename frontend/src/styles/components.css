@@ -812,7 +812,10 @@ textarea.input {
 }
 
 /* === Data table ========================================================= */
+/* Positioned, so visually-hidden text in a wide table is clipped with it
+   instead of widening the page on phones. */
 .table-scroll {
+  position: relative;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }

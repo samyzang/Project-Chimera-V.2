@@ -111,6 +111,36 @@ const routes: RouteRecordRaw[] = [
     component: () => import('./views/PresenceLedgerView.vue'),
     meta: { title: 'Presence and ledger' },
   },
+  {
+    path: '/advisor',
+    component: () => import('./views/advisor/AdvisorLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'advisor',
+        component: () => import('./views/advisor/AdvisorProposalsView.vue'),
+        meta: { title: 'Advisor proposals' },
+      },
+      {
+        path: 'ask',
+        name: 'advisor-ask',
+        component: () => import('./views/advisor/AdvisorAskView.vue'),
+        meta: { title: 'Ask the advisor' },
+      },
+      {
+        path: 'findings',
+        name: 'advisor-findings',
+        component: () => import('./views/advisor/AdvisorFindingsView.vue'),
+        meta: { title: 'Advisor findings' },
+      },
+      {
+        path: 'topics',
+        name: 'advisor-topics',
+        component: () => import('./views/advisor/AdvisorTopicsView.vue'),
+        meta: { title: 'Research topics and runs' },
+      },
+    ],
+  },
   { path: '/:pathMatch(.*)*', redirect: '/approvals' },
 ]
 
