@@ -1,4 +1,4 @@
-// Display helpers. Badge classes are literal strings so the CSS build keeps them.
+// Display helpers. Status tones map to the pill and meter tones in DESIGN.md.
 
 import type {
   AIUsePolicy,
@@ -77,111 +77,111 @@ export function kindLabel(value: string): string {
 }
 
 export const approvalStatusBadge: Record<ApprovalStatus, string> = {
-  PENDING: 'bg-yellow-lt',
-  APPROVED: 'bg-green-lt',
-  EDITED: 'bg-teal-lt',
-  REJECTED: 'bg-red-lt',
-  EXPIRED: 'bg-secondary-lt',
+  PENDING: 'tone-warning',
+  APPROVED: 'tone-success',
+  EDITED: 'tone-success',
+  REJECTED: 'tone-danger',
+  EXPIRED: 'tone-neutral',
 }
 
 export const opportunityStatusBadge: Record<OpportunityStatus, string> = {
-  NEW: 'bg-blue-lt',
-  SHORTLISTED: 'bg-green-lt',
-  DISCARDED: 'bg-secondary-lt',
-  APPLYING: 'bg-purple-lt',
-  CONVERTED: 'bg-teal-lt',
+  NEW: 'tone-info',
+  SHORTLISTED: 'tone-success',
+  DISCARDED: 'tone-neutral',
+  APPLYING: 'tone-accent',
+  CONVERTED: 'tone-success',
 }
 
 export const workloadStatusBadge: Record<WorkloadStatus, string> = {
-  SOURCED: 'bg-secondary-lt',
-  APPLYING: 'bg-blue-lt',
-  INTERVIEWING: 'bg-purple-lt',
-  ACTIVE: 'bg-green-lt',
-  PAUSED: 'bg-yellow-lt',
-  ENDED: 'bg-secondary-lt',
-  REJECTED: 'bg-red-lt',
+  SOURCED: 'tone-neutral',
+  APPLYING: 'tone-info',
+  INTERVIEWING: 'tone-accent',
+  ACTIVE: 'tone-success',
+  PAUSED: 'tone-warning',
+  ENDED: 'tone-neutral',
+  REJECTED: 'tone-danger',
 }
 
 export const dataClassBadge: Record<DataClass, string> = {
-  PUBLIC: 'bg-secondary-lt',
-  FCI: 'bg-orange-lt',
-  CUI: 'bg-red-lt',
+  PUBLIC: 'tone-neutral',
+  FCI: 'tone-notice',
+  CUI: 'tone-danger',
 }
 
 export const aiPolicyBadge: Record<AIUsePolicy, string> = {
-  UNKNOWN: 'bg-red-lt',
-  ALLOWED: 'bg-green-lt',
-  APPROVED_TOOLS_ONLY: 'bg-yellow-lt',
-  PROHIBITED: 'bg-secondary-lt',
+  UNKNOWN: 'tone-danger',
+  ALLOWED: 'tone-success',
+  APPROVED_TOOLS_ONLY: 'tone-warning',
+  PROHIBITED: 'tone-neutral',
 }
 
 export const presenceBadge: Record<PresenceStatus, string> = {
-  BUSY: 'bg-red text-red-fg',
-  ACTIVE: 'bg-green text-green-fg',
-  AWAY: 'bg-secondary text-secondary-fg',
+  BUSY: 'tone-danger solid',
+  ACTIVE: 'tone-success solid',
+  AWAY: 'tone-neutral solid',
 }
 
 export const complianceLevelBadge: Record<ComplianceLevel, string> = {
-  ok: 'bg-green-lt',
-  alert: 'bg-yellow-lt',
-  over_limit: 'bg-red-lt',
-  unknown: 'bg-secondary-lt',
+  ok: 'tone-success',
+  alert: 'tone-warning',
+  over_limit: 'tone-danger',
+  unknown: 'tone-neutral',
 }
 
 export const applicationStatusBadge: Record<ApplicationStatus, string> = {
-  DRAFTING: 'bg-secondary-lt',
-  AWAITING_REVIEW: 'bg-yellow-lt',
-  SUBMITTED: 'bg-green-lt',
-  WITHDRAWN: 'bg-secondary-lt',
-  REJECTED: 'bg-red-lt',
-  OFFER: 'bg-teal-lt',
+  DRAFTING: 'tone-neutral',
+  AWAITING_REVIEW: 'tone-warning',
+  SUBMITTED: 'tone-success',
+  WITHDRAWN: 'tone-neutral',
+  REJECTED: 'tone-danger',
+  OFFER: 'tone-success',
 }
 
 export const entityStatusBadge: Record<EntityStatus, string> = {
-  PROPOSED: 'bg-blue-lt',
-  APPROVED: 'bg-purple-lt',
-  FILING: 'bg-purple-lt',
-  FORMED: 'bg-teal-lt',
-  ACTIVE: 'bg-green-lt',
-  DISSOLVING: 'bg-orange-lt',
-  DISSOLVED: 'bg-secondary-lt',
-  REJECTED: 'bg-secondary-lt',
+  PROPOSED: 'tone-info',
+  APPROVED: 'tone-accent',
+  FILING: 'tone-accent',
+  FORMED: 'tone-success',
+  ACTIVE: 'tone-success',
+  DISSOLVING: 'tone-notice',
+  DISSOLVED: 'tone-neutral',
+  REJECTED: 'tone-neutral',
 }
 
 export const actionStatusBadge: Record<EntityActionStatus, string> = {
-  PROPOSED: 'bg-yellow-lt',
-  APPROVED: 'bg-blue-lt',
-  REJECTED: 'bg-secondary-lt',
-  SUBMITTED: 'bg-purple-lt',
-  WAITING_ON_HUMAN_STEP: 'bg-orange-lt',
-  COMPLETED: 'bg-green-lt',
-  FAILED: 'bg-red-lt',
-  CANCELLED: 'bg-secondary-lt',
+  PROPOSED: 'tone-warning',
+  APPROVED: 'tone-info',
+  REJECTED: 'tone-neutral',
+  SUBMITTED: 'tone-accent',
+  WAITING_ON_HUMAN_STEP: 'tone-notice',
+  COMPLETED: 'tone-success',
+  FAILED: 'tone-danger',
+  CANCELLED: 'tone-neutral',
 }
 
 export const transferStatusBadge: Record<TransferStatus, string> = {
-  PROPOSED: 'bg-yellow-lt',
-  APPROVED: 'bg-blue-lt',
-  SENT: 'bg-purple-lt',
-  SETTLED: 'bg-green-lt',
-  FAILED: 'bg-red-lt',
-  REJECTED: 'bg-secondary-lt',
-  CANCELLED: 'bg-secondary-lt',
+  PROPOSED: 'tone-warning',
+  APPROVED: 'tone-info',
+  SENT: 'tone-accent',
+  SETTLED: 'tone-success',
+  FAILED: 'tone-danger',
+  REJECTED: 'tone-neutral',
+  CANCELLED: 'tone-neutral',
 }
 
 export const ruleStatusBadge: Record<TransferRuleStatus, string> = {
-  PROPOSED: 'bg-yellow-lt',
-  ACTIVE: 'bg-green-lt',
-  PAUSED: 'bg-secondary-lt',
+  PROPOSED: 'tone-warning',
+  ACTIVE: 'tone-success',
+  PAUSED: 'tone-neutral',
 }
 
 export const planDecisionBadge: Record<PlanDecision, string> = {
-  NO_ENTITY_NEEDED: 'bg-secondary-lt',
-  REUSE: 'bg-green-lt',
-  DBA: 'bg-blue-lt',
-  FOREIGN_QUALIFY: 'bg-purple-lt',
-  NEW_ENTITY: 'bg-orange-lt',
-  BLOCKED: 'bg-red-lt',
+  NO_ENTITY_NEEDED: 'tone-neutral',
+  REUSE: 'tone-success',
+  DBA: 'tone-info',
+  FOREIGN_QUALIFY: 'tone-accent',
+  NEW_ENTITY: 'tone-notice',
+  BLOCKED: 'tone-danger',
 }
 
 /** Today's calendar date in UTC (YYYY-MM-DD), the day the API uses for deadlines. */
@@ -196,15 +196,15 @@ export function daysUntil(date: string, today: string = utcToday()): number {
 
 /** Confidence bar colour: below 50% red, below 80% yellow, else green. */
 export function confidenceBar(value: number | null): string {
-  if (value === null) return 'bg-secondary'
-  if (value < 0.5) return 'bg-red'
-  if (value < 0.8) return 'bg-yellow'
-  return 'bg-green'
+  if (value === null) return ''
+  if (value < 0.5) return 'tone-danger'
+  if (value < 0.8) return 'tone-warning'
+  return 'tone-success'
 }
 
 export function fitScoreClass(value: number | null): string {
   if (value === null) return 'text-secondary'
-  if (value >= 70) return 'text-green'
-  if (value >= 40) return 'text-yellow'
-  return 'text-red'
+  if (value >= 70) return 'text-success'
+  if (value >= 40) return 'text-warning'
+  return 'text-danger'
 }

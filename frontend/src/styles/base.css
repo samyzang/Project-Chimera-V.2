@@ -1,0 +1,211 @@
+/* Reset, document type and the ambient light field. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+  font-weight: var(--weight-regular);
+  color: var(--text);
+  background: var(--canvas);
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  color: var(--text);
+}
+
+h3,
+.h3 {
+  font-size: var(--text-lg);
+}
+
+h4,
+.h4 {
+  font-size: var(--text-md);
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+p:last-child {
+  margin-bottom: 0;
+}
+
+ul,
+ol {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-6);
+}
+
+dl,
+dd {
+  margin: 0;
+}
+
+dt {
+  font-weight: var(--weight-medium);
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}
+
+code {
+  font-size: 0.875em;
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--neutral-soft);
+  color: var(--text);
+}
+
+pre {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-contrast: more) {
+  :focus-visible {
+    outline-width: 3px;
+  }
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- ambient light field ------------------------------------------------
+ * One fixed layer of soft radial lights. It drifts by transform only, in
+ * coarse steps, so blurred chrome above it re-samples a few times a second
+ * at most. No filter, no layout work.
+ */
+.ambient {
+  position: fixed;
+  inset: -15vmax;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60vmax 46vmax at 8% 12%, var(--ambient-1), transparent 62%),
+    radial-gradient(52vmax 44vmax at 92% 18%, var(--ambient-2), transparent 62%),
+    radial-gradient(58vmax 44vmax at 72% 96%, var(--ambient-3), transparent 62%),
+    radial-gradient(44vmax 36vmax at 30% 70%, var(--ambient-4), transparent 66%),
+    var(--canvas);
+  animation: ambient-drift 120s steps(480) infinite alternate;
+  will-change: transform;
+}
+
+@keyframes ambient-drift {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  to {
+    transform: translate3d(-4vmax, 3vmax, 0) rotate(8deg) scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Reduced transparency or more contrast: the field flattens to the canvas. */
+:root[data-transparency='reduced'] .ambient {
+  background: var(--canvas);
+  animation: none;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ambient {
+    background: var(--canvas);
+    animation: none;
+  }
+}
+
+@media print {
+  .ambient {
+    display: none;
+  }
+}
