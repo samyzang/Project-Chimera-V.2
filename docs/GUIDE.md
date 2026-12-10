@@ -650,11 +650,13 @@ After changing `.env`, run `./scripts/start.sh update`.
 The Docker setup was tested end to end in a clean Linux container:
 
 - the image builds (multi-stage: dashboard with Node 22, then Python 3.12);
-- migrations 0001 to 0005 apply;
+- migrations 0001 to 0006 apply;
 - the API answers `/health`;
 - the dashboard loads and signs in;
 - unauthenticated calls get 401 and authenticated calls 200;
-- the worker loads all tasks and the scheduler starts.
+- the worker loads all tasks and the scheduler starts;
+- with the advisor on, its budget and four default topics answer, and the Advisor
+  screen loads with no errors.
 
 Testing caught and fixed one real bug: the scheduler could not write its state file
 inside the container. The Hindsight memory image could not be pulled in the test
