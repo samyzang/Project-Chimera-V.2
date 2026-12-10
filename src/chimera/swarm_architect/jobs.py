@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from chimera.core.config import get_settings
+from chimera.core.config import Settings, get_settings
 from chimera.core.errors import DataPolicyError
 from chimera.core.hitl import RESUME_TASK, START_TASK
 from chimera.core.llm import AnthropicLLM
@@ -47,32 +47,42 @@ def _install_runners() -> None:
     install_tool_runners()
 
 
+def _memory(settings: Settings) -> SwarmMemory | None:
+    """Long-term memory, or None when Hindsight is switched off."""
+    return SwarmMemory(settings) if settings.hindsight_enabled else None
+
+
+async def _close(memory: SwarmMemory | None) -> None:
+    if memory is not None:
+        await _close(memory)
+
+
 async def start_swarm(task_id: uuid.UUID) -> dict[str, Any]:
     _install_runners()
     settings = get_settings()
-    memory = SwarmMemory(settings)
+    memory = _memory(settings)
     try:
         async with open_runtime(settings=settings, memory=memory) as runtime:
             return (await runtime.start(task_id)).as_dict()
     finally:
-        await memory.aclose()
+        await _close(memory)
 
 
 async def resume_swarm(approval_id: uuid.UUID) -> dict[str, Any]:
     _install_runners()
     settings = get_settings()
-    memory = SwarmMemory(settings)
+    memory = _memory(settings)
     try:
         async with open_runtime(settings=settings, memory=memory) as runtime:
             return (await runtime.resume(approval_id)).as_dict()
     finally:
-        await memory.aclose()
+        await _close(memory)
 
 
 async def recompile_swarm(workload_id: uuid.UUID) -> dict[str, Any]:
     settings = get_settings()
     engine = create_async_engine(settings.database_url, poolclass=NullPool)
-    memory = SwarmMemory(settings)
+    memory = _memory(settings)
     tools = process_tool_registry()
     meta = MetaAgent(AnthropicLLM(settings), tools=tools, memory=memory)
     try:
@@ -93,7 +103,7 @@ async def recompile_swarm(workload_id: uuid.UUID) -> dict[str, Any]:
                 "template_id": config.template_id,
             }
     finally:
-        await memory.aclose()
+        await _close(memory)
         await engine.dispose()
 
 

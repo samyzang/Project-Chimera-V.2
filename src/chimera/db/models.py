@@ -984,3 +984,238 @@ class BankTransactionRecord(TimestampMixin, Base):
     )
     flagged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     flag_reason: Mapped[str | None] = mapped_column(Text)
+
+
+# =============================================================================
+# Module 7: the Advisor
+#
+# Standing research topics, research runs with their usage and stop reason,
+# deduplicated findings, proposals with the human decision on each, and advisor
+# chat threads. None of these tables references a workload, entity or money
+# table: the advisor's data is public research, and the advisor reads nothing
+# else. Enum imports live here so this section merges cleanly.
+# =============================================================================
+
+from chimera.advisor.enums import (  # noqa: E402
+    Effort,
+    FindingKind,
+    MessageRole,
+    ProposalOrigin,
+    ProposalStatus,
+    Risk,
+    RunStatus,
+    RunTrigger,
+    TopicKind,
+)
+
+
+class AdvisorTopic(TimestampMixin, Base):
+    """A standing research brief. Seeded with defaults, editable through the API."""
+
+    __tablename__ = "advisor_topics"
+    __table_args__ = (
+        CheckConstraint(
+            "cadence_hours IS NULL OR cadence_hours >= 1", name="cadence_at_least_hourly"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    slug: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[TopicKind] = mapped_column(
+        _pg_enum(TopicKind, "advisor_topic_kind"), nullable=False
+    )
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    cadence_hours: Mapped[int | None] = mapped_column(
+        Integer, doc="Hours between scheduled runs; NULL runs only on demand."
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    created_by: Mapped[str] = mapped_column(String(255), nullable=False, default="seed")
+
+
+class AdvisorRun(TimestampMixin, Base):
+    """One research agent run on one topic, with its usage and why it stopped."""
+
+    __tablename__ = "advisor_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "status NOT IN ('COMPLETED', 'STOPPED', 'FAILED') OR "
+            "(finished_at IS NOT NULL AND stop_reason IS NOT NULL)",
+            name="finished_run_records_why",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    topic_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("advisor_topics.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[RunStatus] = mapped_column(
+        _pg_enum(RunStatus, "advisor_run_status"),
+        nullable=False,
+        default=RunStatus.QUEUED,
+        index=True,
+    )
+    trigger: Mapped[RunTrigger] = mapped_column(
+        _pg_enum(RunTrigger, "advisor_run_trigger"), nullable=False
+    )
+    requested_by: Mapped[str | None] = mapped_column(String(255))
+    model: Mapped[str | None] = mapped_column(String(100))
+    brief: Mapped[str | None] = mapped_column(Text, doc="The exact brief the agent was given.")
+    stop_reason: Mapped[str | None] = mapped_column(String(64))
+    stop_detail: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    turns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    web_search_requests: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    web_fetch_requests: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    github_requests: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tool_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    estimated_cost_usd: Mapped[Decimal] = mapped_column(
+        Numeric(12, 4), nullable=False, default=Decimal("0")
+    )
+    findings_new: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    findings_seen_again: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    findings_rejected: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class AdvisorFinding(TimestampMixin, Base):
+    """One deduplicated, scrubbed research finding. Storing it changes nothing else."""
+
+    __tablename__ = "advisor_findings"
+    __table_args__ = (
+        CheckConstraint("cardinality(sources) >= 1", name="has_a_source"),
+        CheckConstraint("confidence >= 0 AND confidence <= 1", name="confidence_range"),
+        CheckConstraint(
+            "NOT touches_invariant OR cardinality(invariant_refs) >= 1",
+            name="invariant_flag_names_one",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    dedup_key: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    kind: Mapped[FindingKind] = mapped_column(
+        _pg_enum(FindingKind, "advisor_finding_kind"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    sources: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    affected: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    proposed_change: Mapped[str] = mapped_column(Text, nullable=False)
+    effort: Mapped[Effort] = mapped_column(_pg_enum(Effort, "advisor_effort"), nullable=False)
+    risk: Mapped[Risk] = mapped_column(_pg_enum(Risk, "advisor_risk"), nullable=False)
+    verification_steps: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default="{}"
+    )
+    touches_invariant: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    invariant_refs: Mapped[list[str]] = mapped_column(
+        ARRAY(String(64)), nullable=False, server_default="{}"
+    )
+    provenance: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    redactions: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, doc="Secret-shaped strings scrubbed before storage."
+    )
+    topic_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("advisor_topics.id", ondelete="SET NULL"), index=True
+    )
+    first_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("advisor_runs.id", ondelete="SET NULL"), index=True
+    )
+    last_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("advisor_runs.id", ondelete="SET NULL")
+    )
+    seen_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class AdvisorProposal(TimestampMixin, Base):
+    """A finding a human is asked to decide on. Deciding never changes Chimera itself."""
+
+    __tablename__ = "advisor_proposals"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('NEW', 'SNOOZED') OR (decided_by IS NOT NULL AND decided_at IS NOT NULL)",
+            name="decision_by_named_human",
+        ),
+        CheckConstraint(
+            "status NOT IN ('ACCEPTED', 'DONE') OR implementation_brief IS NOT NULL",
+            name="accepted_has_brief",
+        ),
+        CheckConstraint("status <> 'SNOOZED' OR snoozed_until IS NOT NULL", name="snooze_has_date"),
+        CheckConstraint(
+            "NOT touches_invariant OR cardinality(invariant_refs) >= 1",
+            name="invariant_flag_names_one",
+        ),
+        CheckConstraint(
+            "origin <> 'USER' OR promoted_by IS NOT NULL", name="user_promotion_is_named"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    finding_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("advisor_findings.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    status: Mapped[ProposalStatus] = mapped_column(
+        _pg_enum(ProposalStatus, "advisor_proposal_status"),
+        nullable=False,
+        default=ProposalStatus.NEW,
+        index=True,
+    )
+    origin: Mapped[ProposalOrigin] = mapped_column(
+        _pg_enum(ProposalOrigin, "advisor_proposal_origin"), nullable=False
+    )
+    promoted_by: Mapped[str | None] = mapped_column(String(255))
+    touches_invariant: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    invariant_refs: Mapped[list[str]] = mapped_column(
+        ARRAY(String(64)), nullable=False, server_default="{}"
+    )
+    needs_tool_review: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        doc="Suggests a new package or tool: review its provenance; it is never installed.",
+    )
+    provenance: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    decided_by: Mapped[str | None] = mapped_column(String(255))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[str | None] = mapped_column(Text)
+    snoozed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    implementation_brief: Mapped[str | None] = mapped_column(Text)
+
+
+class AdvisorThread(TimestampMixin, Base):
+    """One advisor chat conversation."""
+
+    __tablename__ = "advisor_threads"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+
+
+class AdvisorMessage(TimestampMixin, Base):
+    """One message in an advisor thread, with the citations an answer carried."""
+
+    __tablename__ = "advisor_messages"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    thread_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("advisor_threads.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[MessageRole] = mapped_column(
+        _pg_enum(MessageRole, "advisor_message_role"), nullable=False
+    )
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    citations: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default="[]"
+    )
+    research_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("advisor_runs.id", ondelete="SET NULL")
+    )

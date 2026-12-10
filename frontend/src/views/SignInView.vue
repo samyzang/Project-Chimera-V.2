@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, tokens } from '../api'
+import BrandMark from '../components/BrandMark.vue'
+import UiNotice from '../components/UiNotice.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -41,46 +43,45 @@ async function signIn(): Promise<void> {
 </script>
 
 <template>
-  <div class="page page-center">
-    <div class="container container-tight py-4">
-      <div class="text-center mb-4">
-        <h1 class="h2 mb-1">Chimera Command Center</h1>
-        <div class="text-secondary">Review and approve before anything is sent.</div>
-      </div>
-      <form class="card card-md" autocomplete="off" @submit.prevent="signIn">
-        <div class="card-body">
-          <h2 class="h3 mb-3">Sign in with the API token</h2>
-          <div v-if="expired && !error && !unconfigured" class="alert alert-info">
-            Your session ended or the token was rejected. Sign in again.
-          </div>
-          <div v-if="unconfigured" class="alert alert-warning" role="alert">
-            <div class="alert-title">The server has no API token set</div>
-            The API refuses every call until <code>CHIMERA_API_TOKEN</code> is set in its
-            environment. Add it to <code>.env</code>, restart the API, then sign in with that value.
-          </div>
-          <div v-if="error" class="alert alert-danger" role="alert">{{ error }}</div>
-          <div class="mb-3">
-            <label class="form-label" for="token">API token</label>
-            <input
-              id="token"
-              v-model="token"
-              type="password"
-              class="form-control"
-              placeholder="The value of CHIMERA_API_TOKEN"
-              autocomplete="current-password"
-              required
-              autofocus
-            />
-            <div class="form-text">
-              Kept in this browser tab only (session storage) and sent as a bearer token on every call.
-            </div>
-          </div>
-          <button type="submit" class="btn btn-primary w-100" :disabled="busy || !token.trim()">
-            <span v-if="busy" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-            Sign in
-          </button>
+  <main class="auth">
+    <form class="auth-card glass-chrome" autocomplete="off" @submit.prevent="signIn">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <BrandMark :size="44" />
+        <div>
+          <h1 class="h3">Chimera Command Center</h1>
+          <p class="text-secondary small mb-0">Review and approve before anything is sent.</p>
         </div>
-      </form>
-    </div>
-  </div>
+      </div>
+
+      <UiNotice v-if="expired && !error && !unconfigured" tone="info" role="status">Your session ended or the token was rejected. Sign in again.</UiNotice>
+      <UiNotice v-if="unconfigured" tone="warning" role="alert">
+        <span class="notice-title">The server has no API token set</span>
+        The API refuses every call until <code>CHIMERA_API_TOKEN</code> is set in its
+        environment. Add it to <code>.env</code>, restart the API, then sign in with that value.
+      </UiNotice>
+      <UiNotice v-if="error" tone="danger" role="alert">{{ error }}</UiNotice>
+
+      <div class="mb-4">
+        <label class="field-label" for="token">API token</label>
+        <input
+          id="token"
+          v-model="token"
+          type="password"
+          class="input"
+          placeholder="The value of CHIMERA_API_TOKEN"
+          autocomplete="current-password"
+          aria-describedby="token-hint"
+          required
+          autofocus
+        />
+        <p id="token-hint" class="field-hint">
+          Kept in this browser tab only (session storage) and sent as a bearer token on every call.
+        </p>
+      </div>
+      <button type="submit" class="btn btn-primary w-100" :disabled="busy || !token.trim()" :aria-busy="busy">
+        <span v-if="busy" class="spinner" aria-hidden="true"></span>
+        Sign in
+      </button>
+    </form>
+  </main>
 </template>

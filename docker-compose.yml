@@ -3,10 +3,18 @@ name: chimera
 x-app: &app
   build: .
   env_file: .env
+  volumes:
+    # Your professional history and engagement config, read from this folder.
+    - ./vault:/app/vault:ro
+    - ./config:/app/config:ro
+    - workspaces:/app/workspaces
   environment:
     CHIMERA_DATABASE_URL: postgresql+asyncpg://chimera:${POSTGRES_PASSWORD:-chimera}@postgres:5432/chimera
     CHIMERA_REDIS_URL: redis://redis:6379/0
     CHIMERA_HINDSIGHT_BASE_URL: http://hindsight:8888
+    # Long-term swarm memory is optional: start it with COMPOSE_PROFILES=memory
+    # and CHIMERA_HINDSIGHT_ENABLED=true (scripts/start.sh --with-memory does both).
+    CHIMERA_HINDSIGHT_ENABLED: ${CHIMERA_HINDSIGHT_ENABLED:-false}
     CHIMERA_API_HOST: 0.0.0.0
   depends_on:
     postgres: { condition: service_healthy }
@@ -35,7 +43,9 @@ services:
       retries: 10
 
   hindsight:
-    image: images.hindsight.ai/hindsight:latest
+    image: ${HINDSIGHT_IMAGE:-ghcr.io/vectorize-io/hindsight:latest}
+    profiles: [memory]
+    shm_size: 1g
     environment:
       HINDSIGHT_API_LLM_PROVIDER: ${HINDSIGHT_API_LLM_PROVIDER:-anthropic}
       HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_API_LLM_API_KEY:-}
@@ -59,7 +69,7 @@ services:
     command: ["chimera", "worker"]
     depends_on:
       migrate: { condition: service_completed_successfully }
-      hindsight: { condition: service_started }
+      hindsight: { condition: service_started, required: false }
 
   beat:
     <<: *app
@@ -69,4 +79,5 @@ services:
 
 volumes:
   pgdata:
+  workspaces:
   hindsight:

@@ -12,6 +12,7 @@ import { formatDateTime, humanize } from '../../lib/format'
 import { useEntities } from '../../lib/register'
 import { tokenEnvProblem } from '../../lib/treasury'
 import { useAction, useAsync } from '../../lib/useAsync'
+import UiNotice from '../../components/UiNotice.vue'
 
 const { entities, entityName, existing } = useEntities()
 const accounts = useAsync(() => api.listAccounts())
@@ -85,19 +86,18 @@ async function confirmVerify(name: string): Promise<void> {
 </script>
 
 <template>
-  <div v-if="notice" class="alert alert-success alert-dismissible" role="status">
+  <UiNotice v-if="notice" tone="success" role="status" dismissible @dismiss="notice = null">
     {{ notice }}
-    <button type="button" class="btn-close" aria-label="Dismiss" @click="notice = null"></button>
-  </div>
+  </UiNotice>
 
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">Bank accounts</h3>
-      <div class="card-actions">
+  <div class="panel glass-panel">
+    <div class="panel-header">
+      <h3 class="panel-title">Bank accounts</h3>
+      <div class="panel-actions">
         <button type="button" class="btn btn-sm btn-primary" :disabled="!existing.length" @click="openRegister">Register an account you opened</button>
       </div>
     </div>
-    <div class="card-body border-bottom small text-secondary py-2">
+    <div class="panel-body small text-secondary py-2">
       You open each account yourself in the bank&rsquo;s app, including the identity checks. Each entity has its
       own accounts and its own token; Chimera only reads the token from the environment variable you name.
     </div>
@@ -109,8 +109,8 @@ async function confirmVerify(name: string): Promise<void> {
       :empty-text="existing.length ? 'Open one in your bank, then register it here.' : 'Add an entity to the register first.'"
       @retry="accounts.reload(); entities.reload()"
     >
-      <div class="table-responsive">
-        <table class="table table-sm card-table table-vcenter" data-test="accounts-table">
+      <div class="panel-sheet table-scroll">
+        <table class="data-table" data-test="accounts-table">
           <thead>
             <tr><th>Entity</th><th>Purpose</th><th>Bank</th><th>Account</th><th>Token variable</th><th>Verified</th><th class="w-1"></th></tr>
           </thead>
@@ -126,13 +126,13 @@ async function confirmVerify(name: string): Promise<void> {
               <td><span v-if="a.token_env" class="mono">{{ a.token_env }}</span><span v-else class="text-secondary">—</span></td>
               <td class="small">
                 <template v-if="a.verified_at">
-                  <span class="badge bg-green-lt">Verified</span>
+                  <span class="pill tone-success">Verified</span>
                   <div class="text-secondary">{{ a.verified_by }}, {{ formatDateTime(a.verified_at) }}</div>
                 </template>
-                <span v-else class="badge bg-yellow-lt" title="Chimera does not use an unverified account">Not verified</span>
+                <span v-else class="pill tone-warning" title="Chimera does not use an unverified account">Not verified</span>
               </td>
               <td>
-                <button v-if="!a.verified_at" type="button" class="btn btn-sm btn-outline-primary" @click="openVerify(a)">Verify</button>
+                <button v-if="!a.verified_at" type="button" class="btn btn-sm btn-secondary" @click="openVerify(a)">Verify</button>
               </td>
             </tr>
           </tbody>
@@ -145,39 +145,39 @@ async function confirmVerify(name: string): Promise<void> {
     <form id="acct-form" @submit.prevent="submitRegister">
       <div class="row g-3">
         <div class="col-md-6">
-          <label class="form-label required" for="ac-e">Entity</label>
-          <select id="ac-e" v-model="form.entity_id" class="form-select">
+          <label class="field-label required" for="ac-e">Entity</label>
+          <select id="ac-e" v-model="form.entity_id" class="select">
             <option value="" disabled>Choose the owner</option>
             <option v-for="e in existing" :key="e.id" :value="e.id">{{ e.legal_name }}</option>
           </select>
         </div>
         <div class="col-md-3">
-          <label class="form-label" for="ac-p">Bank</label>
-          <select id="ac-p" v-model="form.provider" class="form-select">
+          <label class="field-label" for="ac-p">Bank</label>
+          <select id="ac-p" v-model="form.provider" class="select">
             <option v-for="p in BANK_PROVIDERS" :key="p" :value="p">{{ p === 'MERCURY' ? 'Mercury (API)' : 'Manual (no API)' }}</option>
           </select>
         </div>
         <div class="col-md-3">
-          <label class="form-label" for="ac-u">Purpose</label>
-          <select id="ac-u" v-model="form.purpose" class="form-select">
+          <label class="field-label" for="ac-u">Purpose</label>
+          <select id="ac-u" v-model="form.purpose" class="select">
             <option v-for="p in ACCOUNT_PURPOSES" :key="p" :value="p">{{ humanize(p) }}</option>
           </select>
         </div>
         <div class="col-md-8">
-          <label class="form-label" :class="{ required: mercury }" for="ac-x">Account id at the bank</label>
-          <input id="ac-x" v-model="form.external_account_id" class="form-control mono" maxlength="255" autocomplete="off" />
-          <div class="form-hint">The bank&rsquo;s id for the account, not the account number.</div>
+          <label class="field-label" :class="{ required: mercury }" for="ac-x">Account id at the bank</label>
+          <input id="ac-x" v-model="form.external_account_id" class="input mono" maxlength="255" autocomplete="off" />
+          <div class="field-hint">The bank&rsquo;s id for the account, not the account number.</div>
         </div>
         <div class="col-md-4">
-          <label class="form-label" for="ac-l">Last 4</label>
-          <input id="ac-l" v-model="form.last4" class="form-control mono" maxlength="4" inputmode="numeric" autocomplete="off" />
+          <label class="field-label" for="ac-l">Last 4</label>
+          <input id="ac-l" v-model="form.last4" class="input mono" maxlength="4" inputmode="numeric" autocomplete="off" />
         </div>
         <div class="col-md-8">
-          <label class="form-label" :class="{ required: mercury }" for="ac-t">Token variable name</label>
+          <label class="field-label" :class="{ required: mercury }" for="ac-t">Token variable name</label>
           <input
             id="ac-t"
             v-model="form.token_env"
-            class="form-control mono"
+            class="input mono"
             :class="{ 'is-invalid': form.token_env && tokenProblem }"
             placeholder="MERCURY_TOKEN_ACME"
             maxlength="128"
@@ -185,18 +185,18 @@ async function confirmVerify(name: string): Promise<void> {
             spellcheck="false"
             data-test="token-env"
           />
-          <div v-if="form.token_env && tokenProblem" class="invalid-feedback">{{ tokenProblem }}</div>
+          <div v-if="form.token_env && tokenProblem" class="field-error">{{ tokenProblem }}</div>
         </div>
         <div class="col-12">
-          <div class="alert alert-info mb-0 small">
+          <UiNotice tone="info" class="mb-0 small">
             <strong>Enter a variable name, never a token.</strong> Put the entity&rsquo;s own bank token in the
             server&rsquo;s environment (.env) under a name like <span class="mono">MERCURY_TOKEN_ACME</span>, and
             enter only that name here. Use a read-only token for syncing; for transfers, a custom token with no
             recipient-management scope and an IP allowlist.
-          </div>
+          </UiNotice>
         </div>
       </div>
-      <div v-if="register.error.value" class="alert alert-danger mt-3 mb-0" role="alert">{{ register.error.value }}</div>
+      <UiNotice v-if="register.error.value" tone="danger" class="mt-3 mb-0" role="alert">{{ register.error.value }}</UiNotice>
     </form>
     <template #footer>
       <span v-if="problems.length && (form.entity_id || form.token_env)" class="small text-secondary me-auto">{{ problems[0] }}</span>

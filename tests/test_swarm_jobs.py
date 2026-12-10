@@ -24,3 +24,12 @@ def test_paused_runs_go_to_the_review_gate(monkeypatch: object) -> None:
     finally:
         mp.undo()
     assert sent == [("chimera.execution.route_draft", ["t1"])]
+
+
+def test_swarms_run_without_memory_when_hindsight_is_off() -> None:
+    from chimera.core.config import Settings
+    from chimera.integrations.hindsight_memory import SwarmMemory
+
+    assert jobs._memory(Settings(hindsight_enabled=False)) is None
+    on = jobs._memory(Settings(hindsight_enabled=True))
+    assert isinstance(on, SwarmMemory)

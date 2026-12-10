@@ -13,6 +13,8 @@ import { actionStatusBadge, formatDateTime, humanize, kindLabel, relativeTime } 
 import { formatMoney } from '../../lib/money'
 import { useEntities } from '../../lib/register'
 import { useAction, useAsync } from '../../lib/useAsync'
+import AppIcon from '../../components/AppIcon.vue'
+import UiNotice from '../../components/UiNotice.vue'
 
 const route = useRoute()
 type Filter = 'open' | 'all' | EntityActionStatus
@@ -100,160 +102,167 @@ async function confirm(name: string): Promise<void> {
 </script>
 
 <template>
-  <div class="alert alert-info" role="note">
-    <div class="alert-title">Some steps are yours alone</div>
+  <UiNotice tone="info" icon="person" role="note">
+    <span class="notice-title">Some steps are yours alone</span>
     Chimera prepares filings and records your decisions. It never signs anything, never applies for an
     EIN as the responsible party, never makes a tax election, never completes bank identity checks
     (KYC), never acts as your SAM.gov entity administrator and never makes a size or socio-economic
-    representation. Those steps appear in each action&rsquo;s checklist for you to do and confirm.
-  </div>
+    representation. Those steps appear in each action&rsquo;s checklist, marked <span class="only-you">Only you</span>, for you to do and confirm.
+  </UiNotice>
 
-  <div v-if="notice" class="alert alert-dismissible" :class="`alert-${notice.tone}`" role="status">
-    {{ notice.text }}
-    <button type="button" class="btn-close" aria-label="Dismiss" @click="notice = null"></button>
-  </div>
+  <UiNotice v-if="notice" :tone="notice.tone" role="status" dismissible @dismiss="notice = null">{{ notice.text }}</UiNotice>
 
-  <div class="row g-3">
-    <div class="col-lg-5">
-      <div class="card">
-        <div class="card-header">
-          <h3 class="card-title">Actions <span class="text-secondary fw-normal">({{ items.length }})</span></h3>
-          <div class="card-actions d-flex gap-2">
-            <select v-model="filter" class="form-select form-select-sm w-auto" aria-label="Status">
-              <option value="open">Open</option>
-              <option value="all">All</option>
-              <option v-for="s in ENTITY_ACTION_STATUSES" :key="s" :value="s">{{ humanize(s) }}</option>
-            </select>
-            <button type="button" class="btn btn-sm" :disabled="actions.loading.value" @click="actions.reload()">Refresh</button>
-          </div>
+  <div class="split">
+    <section class="panel glass-panel split-sticky" aria-labelledby="actions-title">
+      <div class="panel-header">
+        <h2 id="actions-title" class="panel-title">Actions <span class="count-label">({{ items.length }})</span></h2>
+        <div class="panel-actions">
+          <label class="visually-hidden" for="action-filter">Status</label>
+          <select id="action-filter" v-model="filter" class="select input-sm w-auto">
+            <option value="open">Open</option>
+            <option value="all">All</option>
+            <option v-for="s in ENTITY_ACTION_STATUSES" :key="s" :value="s">{{ humanize(s) }}</option>
+          </select>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm btn-icon"
+            aria-label="Refresh actions"
+            :disabled="actions.loading.value"
+            @click="actions.reload()"
+          >
+            <AppIcon name="refresh" :size="18" />
+          </button>
         </div>
-        <StateBlock
-          :loading="actions.loading.value && !actions.data.value"
-          :error="actions.error.value"
-          :empty="items.length === 0"
-          :empty-title="filter === 'open' ? 'Nothing waiting' : 'No actions in this state'"
-          empty-text="Actions appear when an opportunity's entity plan is proposed, or a deadline or setup step comes up."
-          @retry="actions.reload()"
-        >
-          <div class="list-group list-group-flush" data-test="action-list">
-            <div
-              v-for="a in items"
-              :key="a.id"
-              class="list-group-item queue-item"
-              :class="{ active: a.id === selectedId }"
-              role="button"
-              tabindex="0"
+      </div>
+      <StateBlock
+        :source="actions"
+       
+        :empty="items.length === 0"
+        :empty-title="filter === 'open' ? 'Nothing waiting' : 'No actions in this state'"
+        empty-text="Actions appear when an opportunity's entity plan is proposed, or a deadline or setup step comes up."
+       
+      >
+        <ul class="list" data-test="action-list" aria-label="Entity actions">
+          <li v-for="a in items" :key="a.id">
+            <button
+              type="button"
+              class="list-item"
+              :class="{ active: a.id === selectedId, flagged: a.status === 'FAILED' }"
+              :aria-current="a.id === selectedId ? 'true' : undefined"
               @click="selectedId = a.id"
-              @keydown.enter="selectedId = a.id"
             >
-              <div class="d-flex align-items-center gap-2">
-                <span class="badge" :class="actionStatusBadge[a.status]">{{ humanize(a.status) }}</span>
-                <strong class="text-truncate">{{ kindLabel(a.kind) }}</strong>
-                <span class="ms-auto text-secondary small text-nowrap">{{ relativeTime(a.created_at) }}</span>
-              </div>
-              <div class="small mt-1 text-truncate">{{ entityName(a.entity_id) }}</div>
-              <div class="small text-secondary d-flex gap-3">
+              <span class="d-flex align-items-center flex-wrap gap-2">
+                <span class="pill" :class="actionStatusBadge[a.status]">{{ humanize(a.status) }}</span>
+                <span v-if="a.human_steps.length && stepsDone(a) < a.human_steps.length" class="only-you">
+                  Only you: {{ a.human_steps.length - stepsDone(a) }} step{{ a.human_steps.length - stepsDone(a) === 1 ? '' : 's' }}
+                </span>
+                <span class="ms-auto text-xs text-muted text-nowrap">{{ relativeTime(a.created_at) }}</span>
+              </span>
+              <span class="d-block list-item-title text-truncate mt-1">{{ kindLabel(a.kind) }}</span>
+              <span class="d-block text-secondary text-truncate">{{ entityName(a.entity_id) }}</span>
+              <span class="d-flex flex-wrap gap-3 text-xs text-muted mt-1 tabular">
                 <span>Cost {{ formatMoney(a.cost_estimate) }}</span>
                 <span>Yearly {{ formatMoney(a.annual_cost) }}</span>
                 <span v-if="a.human_steps.length">Your steps {{ stepsDone(a) }}/{{ a.human_steps.length }}</span>
-              </div>
-            </div>
-          </div>
-        </StateBlock>
-      </div>
-    </div>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </StateBlock>
+    </section>
 
-    <div class="col-lg-7">
-      <div v-if="!selected" class="card"><div class="card-body text-secondary">Select an action to review it.</div></div>
-      <div v-else class="card" data-test="action-detail">
-        <div class="card-header">
-          <div class="min-w-0">
-            <h3 class="card-title">{{ kindLabel(selected.kind) }} &middot; {{ entityName(selected.entity_id) }}</h3>
-            <div class="text-secondary small">{{ typeof selected.payload.summary === 'string' ? selected.payload.summary : '' }}</div>
-          </div>
-          <div class="card-actions">
-            <span class="badge" :class="actionStatusBadge[selected.status]">{{ humanize(selected.status) }}</span>
-          </div>
+    <section v-if="!selected" class="panel glass-panel" aria-label="Action detail">
+      <StateBlock empty empty-title="Nothing selected" empty-text="Select an action in the queue to review it." empty-icon="entities" />
+    </section>
+    <section v-else class="panel glass-panel" data-test="action-detail" aria-labelledby="action-title">
+      <div class="panel-header">
+        <div class="min-w-0">
+          <h2 id="action-title" class="panel-title">{{ kindLabel(selected.kind) }} &middot; {{ entityName(selected.entity_id) }}</h2>
+          <div class="text-secondary small">{{ typeof selected.payload.summary === 'string' ? selected.payload.summary : '' }}</div>
         </div>
-
-        <div class="card-body border-bottom">
-          <div class="row g-3">
-            <div class="col-sm-4">
-              <div class="text-secondary small">One-time cost</div>
-              <div class="h3 mb-0">{{ formatMoney(selected.cost_estimate) }}</div>
-            </div>
-            <div class="col-sm-4">
-              <div class="text-secondary small">Annual carrying cost</div>
-              <div class="h3 mb-0">{{ formatMoney(selected.annual_cost) }}</div>
-            </div>
-            <div class="col-sm-4 small">
-              <div><span class="text-secondary">Created</span> {{ formatDateTime(selected.created_at) }}</div>
-              <div v-if="selected.opportunity_id">
-                <RouterLink :to="`/entities/plan/${selected.opportunity_id}`">Opportunity plan</RouterLink>
-              </div>
-              <div v-if="selected.ein_day"><span class="text-secondary">EIN day</span> {{ selected.ein_day }}</div>
-            </div>
-          </div>
-          <div v-if="selected.cost_estimate === null && selected.status === 'PROPOSED'" class="small text-orange mt-2">
-            No cost estimate for this state. Check the fees yourself before approving.
-          </div>
-        </div>
-
-        <div class="card-body border-bottom small">
-          <div v-if="selected.approved_by">Approved by <strong>{{ selected.approved_by }}</strong> {{ formatDateTime(selected.approved_at) }}</div>
-          <div v-if="selected.rejected_by">Rejected by <strong>{{ selected.rejected_by }}</strong></div>
-          <div v-if="selected.submitted_at">Submitted {{ formatDateTime(selected.submitted_at) }}<span v-if="selected.provider"> via {{ selected.provider }}</span><span v-if="selected.provider_ref" class="mono"> ({{ selected.provider_ref }})</span></div>
-          <div v-if="selected.completed_at">Completed {{ formatDateTime(selected.completed_at) }}</div>
-          <div v-if="selected.error" class="text-red">{{ selected.error }}</div>
-          <div v-if="!selected.approved_by && !selected.rejected_by" class="text-secondary">Waiting for your decision. Nothing is filed until you approve.</div>
-        </div>
-
-        <div class="card-body border-bottom">
-          <h4 class="mb-2">Prepared</h4>
-          <ActionPayload :payload="selected.payload" />
-        </div>
-
-        <div class="card-body border-bottom" data-test="human-steps">
-          <div class="d-flex align-items-center mb-2">
-            <h4 class="mb-0">Your steps</h4>
-            <span class="ms-auto small text-secondary">Only you can do these. Chimera never does them for you.</span>
-          </div>
-          <div v-if="!selected.human_steps.length" class="text-secondary small">No steps for you on this action.</div>
-          <div v-else class="list-group">
-            <div v-for="(step, i) in selected.human_steps" :key="step.id" class="list-group-item py-2">
-              <div class="d-flex gap-3 align-items-start">
-                <span class="badge mt-1 flex-shrink-0" :class="step.done_at ? 'bg-green text-green-fg' : 'bg-secondary-lt'">{{ step.done_at ? 'Done' : i + 1 }}</span>
-                <div class="flex-fill small">
-                  <div>{{ step.text }}</div>
-                  <div v-if="step.done_at" class="text-secondary">Confirmed by {{ step.done_by }} {{ formatDateTime(step.done_at) }}</div>
-                </div>
-                <span class="badge bg-azure-lt text-nowrap flex-shrink-0">Only you</span>
-                <button
-                  v-if="!step.done_at"
-                  type="button"
-                  class="btn btn-sm flex-shrink-0"
-                  :disabled="!stepsOpen"
-                  :title="stepsOpen ? '' : 'Steps are confirmed after the action is approved and submitted'"
-                  @click="openStep(step)"
-                >I did this</button>
-              </div>
-            </div>
-          </div>
-          <div v-if="selected.human_steps.length && !stepsOpen && selected.status === 'PROPOSED'" class="small text-secondary mt-2">
-            You confirm these after you approve the action and it is submitted.
-          </div>
-        </div>
-
-        <div v-if="selected.status === 'PROPOSED'" class="card-body d-flex gap-2">
-          <button type="button" class="btn btn-success" data-test="approve-action" @click="open('approve')">Approve&hellip;</button>
-          <button type="button" class="btn btn-outline-danger ms-auto" @click="open('reject')">Reject&hellip;</button>
-        </div>
-        <div v-else-if="selected.status === 'APPROVED'" class="card-body d-flex">
-          <span class="text-secondary small">Approved; waiting for the worker to submit it.</span>
-          <button type="button" class="btn btn-sm btn-outline-danger ms-auto" @click="open('reject')">Reject&hellip;</button>
+        <div class="panel-actions">
+          <span class="pill" :class="actionStatusBadge[selected.status]">{{ humanize(selected.status) }}</span>
         </div>
       </div>
-    </div>
+
+      <div class="panel-body">
+        <div class="figures">
+          <div>
+            <div class="figure-label">One-time cost</div>
+            <div class="figure-value">{{ formatMoney(selected.cost_estimate) }}</div>
+          </div>
+          <div>
+            <div class="figure-label">Annual carrying cost</div>
+            <div class="figure-value">{{ formatMoney(selected.annual_cost) }}</div>
+          </div>
+          <div class="small">
+            <div><span class="text-secondary">Created</span> {{ formatDateTime(selected.created_at) }}</div>
+            <div v-if="selected.opportunity_id">
+              <RouterLink :to="`/entities/plan/${selected.opportunity_id}`">View the opportunity plan</RouterLink>
+            </div>
+            <div v-if="selected.ein_day"><span class="text-secondary">EIN day</span> {{ selected.ein_day }}</div>
+          </div>
+        </div>
+        <div v-if="selected.cost_estimate === null && selected.status === 'PROPOSED'" class="small text-notice mt-2">
+          No cost estimate for this state. Check the fees yourself before approving.
+        </div>
+      </div>
+
+      <div class="panel-body small">
+        <div v-if="selected.approved_by">Approved by <strong>{{ selected.approved_by }}</strong> {{ formatDateTime(selected.approved_at) }}</div>
+        <div v-if="selected.rejected_by">Rejected by <strong>{{ selected.rejected_by }}</strong></div>
+        <div v-if="selected.submitted_at">Submitted {{ formatDateTime(selected.submitted_at) }}<span v-if="selected.provider"> via {{ selected.provider }}</span><span v-if="selected.provider_ref" class="mono"> ({{ selected.provider_ref }})</span></div>
+        <div v-if="selected.completed_at">Completed {{ formatDateTime(selected.completed_at) }}</div>
+        <div v-if="selected.error" class="text-danger fw-medium">{{ selected.error }}</div>
+        <div v-if="!selected.approved_by && !selected.rejected_by" class="text-secondary">Waiting for your decision. Nothing is filed until you approve.</div>
+      </div>
+
+      <div class="panel-body">
+        <h3 class="section-label">Prepared</h3>
+        <ActionPayload :payload="selected.payload" />
+      </div>
+
+      <div class="panel-body" data-test="human-steps">
+        <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+          <h3 class="section-label mb-0">Your steps</h3>
+          <span class="ms-auto text-xs text-secondary">Only you can do these. Chimera never does them for you.</span>
+        </div>
+        <p v-if="!selected.human_steps.length" class="text-secondary small">No steps for you on this action.</p>
+        <ol v-else class="steps">
+          <li v-for="(step, i) in selected.human_steps" :key="step.id" class="step">
+            <span class="step-num" :class="{ done: step.done_at }" :aria-label="step.done_at ? `Step ${i + 1}, done` : `Step ${i + 1}`">{{ step.done_at ? '✓' : i + 1 }}</span>
+            <div class="small min-w-0">
+              <div>{{ step.text }}</div>
+              <div v-if="step.done_at" class="text-xs text-secondary mt-1">Confirmed by {{ step.done_by }} {{ formatDateTime(step.done_at) }}</div>
+            </div>
+            <div class="step-actions">
+              <span class="only-you">Only you</span>
+              <button
+                v-if="!step.done_at"
+                type="button"
+                class="btn btn-sm btn-secondary"
+                :disabled="!stepsOpen"
+                :title="stepsOpen ? '' : 'Steps are confirmed after the action is approved and submitted'"
+                @click="openStep(step)"
+              >I did this</button>
+              <span v-else class="pill tone-success">Done</span>
+            </div>
+          </li>
+        </ol>
+        <p v-if="selected.human_steps.length && !stepsOpen && selected.status === 'PROPOSED'" class="field-hint mt-2">
+          You confirm these after you approve the action and it is submitted.
+        </p>
+      </div>
+
+      <div v-if="selected.status === 'PROPOSED'" class="panel-footer">
+        <button type="button" class="btn btn-primary" data-test="approve-action" @click="open('approve')">Approve&hellip;</button>
+        <button type="button" class="btn btn-danger-quiet ms-auto" @click="open('reject')">Reject&hellip;</button>
+      </div>
+      <div v-else-if="selected.status === 'APPROVED'" class="panel-footer">
+        <span class="text-secondary small">Approved; waiting for the worker to submit it.</span>
+        <button type="button" class="btn btn-sm btn-danger-quiet ms-auto" @click="open('reject')">Reject&hellip;</button>
+      </div>
+    </section>
   </div>
 
   <NameConfirmDialog
@@ -267,20 +276,20 @@ async function confirm(name: string): Promise<void> {
     @close="dialog = null"
     @confirm="confirm"
   >
-    <dl class="row small mb-2">
-      <dt class="col-5">Entity</dt><dd class="col-7">{{ entityName(selected.entity_id) }}</dd>
-      <dt class="col-5">One-time cost</dt><dd class="col-7">{{ formatMoney(selected.cost_estimate) }}</dd>
-      <dt class="col-5">Annual carrying cost</dt><dd class="col-7">{{ formatMoney(selected.annual_cost) }}</dd>
+    <dl class="dl mb-3">
+      <dt>Entity</dt><dd>{{ entityName(selected.entity_id) }}</dd>
+      <dt>One-time cost</dt><dd class="tabular">{{ formatMoney(selected.cost_estimate) }}</dd>
+      <dt>Annual carrying cost</dt><dd class="tabular">{{ formatMoney(selected.annual_cost) }}</dd>
     </dl>
-    <p class="small text-secondary mb-0">
+    <p class="small text-secondary">
       Approving lets a worker prepare and submit it. Signing, paying state fees where you file yourself,
       and the other checklist steps stay with you.
     </p>
     <template v-if="needsName" #fields>
       <div class="mt-3">
-        <label class="form-label required" for="aa-name">Legal name of the new entity</label>
-        <input id="aa-name" v-model="legalName" class="form-control" :placeholder="entitiesById.get(selected.entity_id)?.legal_name ?? 'Acme Consulting LLC'" />
-        <div class="form-hint">An LLC&rsquo;s name must end with LLC, L.L.C. or Limited Liability Company. Check that the state has it available.</div>
+        <label class="field-label required" for="aa-name">Legal name of the new entity</label>
+        <input id="aa-name" v-model="legalName" class="input" :placeholder="entitiesById.get(selected.entity_id)?.legal_name ?? 'Acme Consulting LLC'" />
+        <div class="field-hint">An LLC&rsquo;s name must end with LLC, L.L.C. or Limited Liability Company. Check that the state has it available.</div>
       </div>
     </template>
   </NameConfirmDialog>
@@ -296,7 +305,7 @@ async function confirm(name: string): Promise<void> {
     @close="dialog = null"
     @confirm="confirm"
   >
-    <p class="mb-0">
+    <p>
       Nothing is filed. <span v-if="selected.kind === 'FORM'">The proposed entity and its other open actions are cancelled too.</span>
     </p>
   </NameConfirmDialog>
@@ -311,7 +320,8 @@ async function confirm(name: string): Promise<void> {
     @close="dialog = null"
     @confirm="confirm"
   >
-    <p class="mb-1">{{ dialog.step.text }}</p>
-    <p class="small text-secondary mb-0">Confirm only once you have done it yourself. This is the only way a step is marked done.</p>
+    <p class="mb-2"><span class="only-you">Only you</span></p>
+    <p class="mb-2">{{ dialog.step.text }}</p>
+    <p class="small text-secondary">Confirm only once you have done it yourself. This is the only way a step is marked done.</p>
   </NameConfirmDialog>
 </template>

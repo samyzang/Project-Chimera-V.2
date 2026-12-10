@@ -1,0 +1,233 @@
+/* Small screen-specific pieces that are still token-only. */
+
+.pill-lg {
+  min-height: 32px;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--text-md);
+}
+
+.fit-score {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.h3 {
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+/* The human checklist on an entity action. */
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  background: var(--sheet-solid);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+}
+
+.step + .step {
+  border-top: 1px solid var(--hairline);
+}
+
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+@media (max-width: 575.98px) {
+  .step {
+    grid-template-columns: auto 1fr;
+  }
+
+  .step-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+/* A transfer that would exceed a cap: one transfer, full amount, needs you. */
+.over-cap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  color: var(--danger-text);
+  font-weight: var(--weight-medium);
+}
+.over-cap .pill { gap: 4px; }
+
+/* === Advisor ============================================================ */
+.advisor-strip {
+  position: relative;
+  margin-bottom: var(--space-4);
+}
+
+.advisor-figures {
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+}
+
+.advisor-strip-refresh::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.advisor-activity {
+  font-size: var(--text-md);
+}
+
+/* Two lines of untrusted text, then an ellipsis. */
+.advisor-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.advisor-sources > li + li {
+  margin-top: var(--space-1);
+}
+
+.advisor-sources a,
+.advisor-sources span {
+  overflow-wrap: anywhere;
+}
+
+.advisor-invariants {
+  padding-left: var(--space-4);
+}
+
+.advisor-invariants > li + li {
+  margin-top: var(--space-1);
+}
+
+/* The brief is hard-wrapped Markdown: keep its lines, scroll sideways if needed. */
+.advisor-brief {
+  max-width: none;
+  margin: 0;
+  white-space: pre;
+  word-break: normal;
+}
+
+.advisor-meter-row .meter {
+  flex: 0 0 5rem;
+}
+
+.advisor-expanded {
+  background: var(--sheet-sunken);
+}
+
+.advisor-expanded .dl {
+  max-width: 60rem;
+}
+
+/* Ask: a conversation log with the composer under it. */
+.advisor-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-height: min(60vh, 40rem);
+  overflow-y: auto;
+}
+
+.advisor-msg {
+  max-width: min(100%, var(--prose-max));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--sheet-solid);
+}
+
+.advisor-msg.from-user {
+  align-self: flex-end;
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent-soft-text);
+}
+
+.advisor-msg-meta {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.advisor-msg-body {
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+.advisor-cites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.advisor-cite {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-xs);
+  background: var(--sheet-solid);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+a.advisor-cite:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.advisor-cite.is-static {
+  border-style: dashed;
+  color: var(--text-secondary);
+}
+
+.advisor-research {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+}
+
+.advisor-research .icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.advisor-composer {
+  border-top: 1px solid var(--hairline);
+}
+
+/* On phones the conversation comes first, the list of conversations after it. */
+@media (max-width: 1023.98px) {
+  .advisor-ask > .advisor-threads {
+    order: 2;
+  }
+}

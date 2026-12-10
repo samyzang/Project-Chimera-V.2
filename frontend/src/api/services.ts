@@ -3,6 +3,19 @@
 import type { ApiClient } from './client'
 import type {
   AccountIn,
+  AdvisorBudget,
+  AdvisorFinding,
+  AdvisorFindingQuery,
+  AdvisorProposal,
+  AdvisorRun,
+  AdvisorRunDetail,
+  AdvisorThread,
+  AdvisorThreadDetail,
+  AdvisorTopic,
+  AdvisorTopicIn,
+  AdvisorTopicPatch,
+  AskIn,
+  AskOut,
   AgreementDraftQuery,
   AgreementIn,
   AggregateSizeResult,
@@ -42,9 +55,12 @@ import type {
   PlanRequest,
   Portfolio,
   Presence,
+  ProposalDecisionIn,
+  ProposalStatus,
   ProposedPlan,
   RecompileResponse,
   RuleIn,
+  RunStatus,
   SizeIn,
   SourcingQueued,
   SubmissionRecorded,
@@ -239,6 +255,48 @@ export function createServices(client: ApiClient) {
         rejected_by: rejectedBy,
       }),
     listFlags: () => client.get<BankFlag[]>('/treasury/flags'),
+
+    // --- advisor: research, findings, proposals, chat ----------------------
+    // Nothing here changes Chimera; accepting a proposal only records a brief.
+    getAdvisorBudget: () => client.get<AdvisorBudget>('/advisor/budget'),
+    listAdvisorTopics: () => client.get<AdvisorTopic[]>('/advisor/topics'),
+    createAdvisorTopic: (body: AdvisorTopicIn) => client.post<AdvisorTopic>('/advisor/topics', body),
+    updateAdvisorTopic: (topicId: Uuid, body: AdvisorTopicPatch) =>
+      client.patch<AdvisorTopic>(`/advisor/topics/${id(topicId)}`, body),
+    deleteAdvisorTopic: (topicId: Uuid) =>
+      client.request<null>('DELETE', `/advisor/topics/${id(topicId)}`),
+    listAdvisorRuns: (params: { topic_id?: Uuid; status?: RunStatus; limit?: number } = {}) =>
+      client.get<AdvisorRun[]>('/advisor/runs', params),
+    /** 202 queued; 503 when the advisor is off; 409 when today's cap is reached. */
+    startAdvisorRun: (topicId: Uuid, requestedBy: string) =>
+      client.post<AdvisorRun>('/advisor/runs', { topic_id: topicId, requested_by: requestedBy }),
+    getAdvisorRun: (runId: Uuid) => client.get<AdvisorRunDetail>(`/advisor/runs/${id(runId)}`),
+    listAdvisorFindings: (params: AdvisorFindingQuery = {}) =>
+      client.get<AdvisorFinding[]>('/advisor/findings', { ...params }),
+    getAdvisorFinding: (findingId: Uuid) =>
+      client.get<AdvisorFinding>(`/advisor/findings/${id(findingId)}`),
+    promoteFinding: (findingId: Uuid, promotedBy: string) =>
+      client.post<AdvisorProposal>(`/advisor/findings/${id(findingId)}/promote`, {
+        promoted_by: promotedBy,
+      }),
+    listAdvisorProposals: (
+      params: { status?: ProposalStatus; touches_invariant?: boolean; limit?: number } = {},
+    ) => client.get<AdvisorProposal[]>('/advisor/proposals', params),
+    getAdvisorProposal: (proposalId: Uuid) =>
+      client.get<AdvisorProposal>(`/advisor/proposals/${id(proposalId)}`),
+    decideProposal: (proposalId: Uuid, body: ProposalDecisionIn) =>
+      client.post<AdvisorProposal>(`/advisor/proposals/${id(proposalId)}/decision`, body),
+    /** The implementation brief (Markdown) of an accepted proposal; 409 before that. */
+    getProposalBrief: async (proposalId: Uuid): Promise<string> => {
+      const body = await client.get<unknown>(`/advisor/proposals/${id(proposalId)}/brief`)
+      // The client parses JSON-looking bodies; a brief is always shown as text.
+      return typeof body === 'string' ? body : JSON.stringify(body, null, 2)
+    },
+    askAdvisor: (body: AskIn) => client.post<AskOut>('/advisor/ask', body),
+    listAdvisorThreads: (params: { limit?: number } = {}) =>
+      client.get<AdvisorThread[]>('/advisor/threads', params),
+    getAdvisorThread: (threadId: Uuid) =>
+      client.get<AdvisorThreadDetail>(`/advisor/threads/${id(threadId)}`),
   }
 }
 

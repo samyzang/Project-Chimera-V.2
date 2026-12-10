@@ -959,3 +959,239 @@ export interface BankFlag {
   posted_at: IsoDateTime | null
   flag_reason: string | null
 }
+
+// --- advisor (src/chimera/api/advisor.py, chimera.advisor) ------------------
+// Everything a research agent wrote (titles, summaries, sources, provenance) is
+// untrusted text: render it as text, and link only http(s) URLs.
+
+export const TOPIC_KINDS = [
+  'DEPENDENCY_WATCH',
+  'FACT_WATCH',
+  'NEW_TOOLS',
+  'RESEARCH_GAPS',
+  'CUSTOM',
+] as const
+export type TopicKind = (typeof TOPIC_KINDS)[number]
+
+export const RUN_STATUSES = ['QUEUED', 'RUNNING', 'COMPLETED', 'STOPPED', 'FAILED'] as const
+export type RunStatus = (typeof RUN_STATUSES)[number]
+
+export type RunTrigger = 'SCHEDULE' | 'MANUAL' | 'ADVISOR'
+
+export const FINDING_KINDS = [
+  'SECURITY',
+  'FACT_CHANGE',
+  'NEW_TOOL',
+  'IMPROVEMENT',
+  'DEPRECATION',
+] as const
+export type FindingKind = (typeof FINDING_KINDS)[number]
+
+export type Effort = 'SMALL' | 'MEDIUM' | 'LARGE'
+export type Risk = 'LOW' | 'MEDIUM' | 'HIGH'
+
+export const PROPOSAL_STATUSES = ['NEW', 'ACCEPTED', 'SNOOZED', 'DONE', 'REJECTED'] as const
+export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number]
+export type ProposalOrigin = 'USER' | 'AUTO_SECURITY'
+/** The decisions a human can record; NEW is only ever the starting state. */
+export type ProposalDecision = Exclude<ProposalStatus, 'NEW'>
+
+export type MessageRole = 'USER' | 'ASSISTANT'
+
+/** chimera.advisor.budget.BudgetStatus. Money fields are decimal strings. */
+export interface AdvisorBudget {
+  enabled: boolean
+  day: IsoDate
+  runs_today: number
+  max_runs_per_day: number
+  runs_remaining: number
+  spend_today_usd: DecimalString
+  daily_spend_ceiling_usd: DecimalString
+  spend_remaining_usd: DecimalString
+  max_tool_calls_per_run: number
+  max_tokens_per_run: number
+  running: number
+  queued: number
+}
+
+export interface AdvisorTopic {
+  id: Uuid
+  slug: string
+  title: string
+  kind: TopicKind
+  description: string
+  cadence_hours: number | null
+  enabled: boolean
+  last_run_at: IsoDateTime | null
+  next_due_at: IsoDateTime | null
+  created_by: string
+  created_at: IsoDateTime
+}
+
+export interface AdvisorTopicIn {
+  slug?: string | null
+  title: string
+  kind?: TopicKind
+  description: string
+  cadence_hours?: number | null
+  enabled?: boolean
+  created_by?: string
+}
+
+export interface AdvisorTopicPatch {
+  title?: string
+  description?: string
+  cadence_hours?: number | null
+  enabled?: boolean
+}
+
+export interface AdvisorRun {
+  id: Uuid
+  topic_id: Uuid
+  status: RunStatus
+  trigger: RunTrigger
+  requested_by: string | null
+  model: string | null
+  stop_reason: string | null
+  stop_detail: string | null
+  started_at: IsoDateTime | null
+  finished_at: IsoDateTime | null
+  created_at: IsoDateTime
+  turns: number
+  input_tokens: number
+  output_tokens: number
+  cache_read_tokens: number
+  cache_write_tokens: number
+  web_search_requests: number
+  web_fetch_requests: number
+  github_requests: number
+  tool_calls: number
+  estimated_cost_usd: DecimalString
+  findings_new: number
+  findings_seen_again: number
+  findings_rejected: number
+}
+
+/** chimera.advisor.schemas.Provenance, stored as JSON; any field may be missing. */
+export interface AdvisorProvenance {
+  repository?: string | null
+  package?: string | null
+  ecosystem?: string | null
+  license?: string | null
+  maintainers?: string[]
+  last_release?: string | null
+  last_release_date?: string | null
+  stars?: number | null
+  open_advisories?: number | null
+  [key: string]: unknown
+}
+
+export interface AdvisorFinding {
+  id: Uuid
+  kind: FindingKind
+  title: string
+  summary: string
+  sources: string[]
+  confidence: number
+  affected: string[]
+  proposed_change: string
+  effort: Effort
+  risk: Risk
+  verification_steps: string[]
+  touches_invariant: boolean
+  invariant_refs: string[]
+  provenance: AdvisorProvenance | null
+  redactions: number
+  topic_id: Uuid | null
+  first_run_id: Uuid | null
+  last_run_id: Uuid | null
+  seen_count: number
+  last_seen_at: IsoDateTime
+  created_at: IsoDateTime
+  proposal_id: Uuid | null
+  proposal_status: ProposalStatus | null
+}
+
+export interface AdvisorRunDetail extends AdvisorRun {
+  brief: string | null
+  findings: AdvisorFinding[]
+}
+
+export interface AdvisorFindingQuery {
+  kind?: FindingKind
+  min_confidence?: number
+  touches_invariant?: boolean
+  topic_id?: Uuid
+  run_id?: Uuid
+  promoted?: boolean
+  q?: string
+  limit?: number
+  offset?: number
+}
+
+export interface AdvisorProposal {
+  id: Uuid
+  finding_id: Uuid
+  status: ProposalStatus
+  origin: ProposalOrigin
+  promoted_by: string | null
+  touches_invariant: boolean
+  invariant_refs: string[]
+  needs_tool_review: boolean
+  provenance: AdvisorProvenance | null
+  decided_by: string | null
+  decided_at: IsoDateTime | null
+  decision_note: string | null
+  snoozed_until: IsoDateTime | null
+  has_brief: boolean
+  created_at: IsoDateTime
+  finding: AdvisorFinding | null
+}
+
+export interface ProposalDecisionIn {
+  decision: ProposalDecision
+  decided_by: string
+  note?: string | null
+  snoozed_until?: IsoDateTime | null
+  acknowledge_invariants: boolean
+}
+
+export interface AdvisorCitation {
+  kind: 'finding' | 'proposal' | 'doc'
+  ref: string
+}
+
+export interface AdvisorMessage {
+  id: Uuid
+  role: MessageRole
+  content: string
+  /** Model output: checked with parseCitations before use. */
+  citations: Record<string, unknown>[]
+  research_run_id: Uuid | null
+  created_at: IsoDateTime
+}
+
+export interface AskIn {
+  question: string
+  thread_id?: Uuid | null
+}
+
+export interface AskOut {
+  thread_id: Uuid
+  question: AdvisorMessage
+  answer: AdvisorMessage
+  research_run_id: Uuid | null
+  research_queued: boolean
+  research_refused: string[]
+}
+
+export interface AdvisorThread {
+  id: Uuid
+  title: string
+  created_at: IsoDateTime
+  updated_at: IsoDateTime
+}
+
+export interface AdvisorThreadDetail extends AdvisorThread {
+  messages: AdvisorMessage[]
+}
