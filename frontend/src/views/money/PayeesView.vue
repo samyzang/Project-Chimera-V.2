@@ -10,6 +10,7 @@ import { formatDateTime } from '../../lib/format'
 import { useAccounts, useEntities } from '../../lib/register'
 import { DEFAULT_COOLING_OFF_DAYS, payeeReadyAt } from '../../lib/treasury'
 import { useAction, useAsync } from '../../lib/useAsync'
+import AppIcon from '../../components/AppIcon.vue'
 
 const { entities, entityName } = useEntities()
 const { accounts, byId: accountsById, label: accountLabel } = useAccounts()
@@ -51,21 +52,27 @@ async function confirmLink(name: string): Promise<void> {
 </script>
 
 <template>
-  <div class="alert alert-info" role="note">
-    <div class="alert-title">Payees are created and changed only in your bank&rsquo;s own app.</div>
-    This list is a read-only copy of each entity&rsquo;s recipients at the bank. Chimera never creates or
-    edits a payee, and model output never becomes one. A new payee, or one whose bank details changed,
-    cools off for {{ DEFAULT_COOLING_OFF_DAYS }} days before Chimera will pay it.
+  <div class="notice tone-info" role="note">
+    <AppIcon name="info" class="notice-icon" />
+    <div class="notice-content">
+      <div class="notice-title">Payees are created and changed only in your bank&rsquo;s own app.</div>
+      This list is a read-only copy of each entity&rsquo;s recipients at the bank. Chimera never creates or
+      edits a payee, and model output never becomes one. A new payee, or one whose bank details changed,
+      cools off for {{ DEFAULT_COOLING_OFF_DAYS }} days before Chimera will pay it.
+    </div>
   </div>
-  <div v-if="notice" class="alert alert-success alert-dismissible" role="status">
-    {{ notice }}
-    <button type="button" class="btn-close" aria-label="Dismiss" @click="notice = null"></button>
+  <div v-if="notice" class="notice tone-success" role="status">
+    <AppIcon name="check" class="notice-icon" />
+    <div class="notice-content">
+      {{ notice }}
+    </div>
+    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
   </div>
 
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">Payees <span class="text-secondary fw-normal">({{ rows.length }})</span></h3>
-      <div class="card-actions">
+  <div class="panel glass-panel">
+    <div class="panel-header">
+      <h3 class="panel-title">Payees <span class="text-secondary fw-normal">({{ rows.length }})</span></h3>
+      <div class="panel-actions">
         <button type="button" class="btn btn-sm" :disabled="payees.loading.value" @click="payees.reload()">Refresh</button>
       </div>
     </div>
@@ -77,8 +84,8 @@ async function confirmLink(name: string): Promise<void> {
       empty-text="Create recipients in the bank's app. They appear here after the next bank sync of a verified account."
       @retry="payees.reload(); entities.reload(); accounts.reload()"
     >
-      <div class="table-responsive">
-        <table class="table table-sm card-table table-vcenter">
+      <div class="panel-sheet table-scroll">
+        <table class="data-table">
           <thead>
             <tr><th>Entity</th><th>Payee</th><th>First seen</th><th>Details changed</th><th>Cooling-off</th><th>Intercompany link</th><th class="w-1"></th></tr>
           </thead>
@@ -88,17 +95,17 @@ async function confirmLink(name: string): Promise<void> {
               <td>
                 <div class="fw-semibold">{{ p.name }}</div>
                 <div class="small text-secondary mono">{{ p.provider_recipient_id }}</div>
-                <span v-if="!p.active" class="badge bg-secondary-lt">Removed at the bank</span>
+                <span v-if="!p.active" class="pill tone-neutral">Removed at the bank</span>
               </td>
               <td class="small text-nowrap">{{ formatDateTime(p.first_seen_at) }}</td>
               <td class="small text-nowrap">
-                <span v-if="p.details_changed_at" class="text-orange">{{ formatDateTime(p.details_changed_at) }}</span>
+                <span v-if="p.details_changed_at" class="text-notice">{{ formatDateTime(p.details_changed_at) }}</span>
                 <span v-else class="text-secondary">Never</span>
               </td>
               <td class="small text-nowrap">
-                <span v-if="cooling(p).ready" class="badge bg-green-lt">Ready</span>
+                <span v-if="cooling(p).ready" class="pill tone-success">Ready</span>
                 <template v-else>
-                  <span class="badge bg-yellow-lt">Cooling off</span>
+                  <span class="pill tone-warning">Cooling off</span>
                   <div class="text-secondary">until {{ formatDateTime(cooling(p).until.toISOString()) }}</div>
                 </template>
               </td>
@@ -116,7 +123,7 @@ async function confirmLink(name: string): Promise<void> {
           </tbody>
         </table>
       </div>
-      <div class="card-footer small text-secondary">
+      <div class="panel-footer small text-secondary">
         Cooling-off is shown with the default of {{ DEFAULT_COOLING_OFF_DAYS }} days; the server&rsquo;s setting decides.
       </div>
     </StateBlock>
@@ -137,11 +144,11 @@ async function confirmLink(name: string): Promise<void> {
       intercompany and needs a signed agreement recorded on both sides. Payments between one
       entity&rsquo;s own accounts use a standing rule instead.
     </p>
-    <label class="form-label required" for="pl-acc">Account of another entity</label>
-    <select id="pl-acc" v-model="accountId" class="form-select">
+    <label class="field-label required" for="pl-acc">Account of another entity</label>
+    <select id="pl-acc" v-model="accountId" class="select">
       <option value="" disabled>Choose</option>
       <option v-for="a in otherAccounts" :key="a.id" :value="a.id">{{ entityName(a.entity_id) }} &middot; {{ accountLabel(a.id) }}</option>
     </select>
-    <div v-if="!otherAccounts.length" class="form-hint">No other entity has a registered account.</div>
+    <div v-if="!otherAccounts.length" class="field-hint">No other entity has a registered account.</div>
   </NameConfirmDialog>
 </template>

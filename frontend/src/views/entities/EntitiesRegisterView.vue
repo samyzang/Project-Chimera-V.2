@@ -11,6 +11,7 @@ import StateBlock from '../../components/StateBlock.vue'
 import { entityStatusBadge, formatDate, formatDateTime, humanize, utcToday } from '../../lib/format'
 import { formatMoney, moneyInputProblem, normalizeMoneyInput } from '../../lib/money'
 import { useAction, useAsync } from '../../lib/useAsync'
+import AppIcon from '../../components/AppIcon.vue'
 
 const entities = useAsync(() => api.listEntities())
 const aggregate = useAsync(() => api.getAggregateSize())
@@ -105,19 +106,22 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
 </script>
 
 <template>
-  <div v-if="notice" class="alert alert-success alert-dismissible" role="status">
-    {{ notice }}
-    <button type="button" class="btn-close" aria-label="Dismiss" @click="notice = null"></button>
+  <div v-if="notice" class="notice tone-success" role="status">
+    <AppIcon name="check" class="notice-icon" />
+    <div class="notice-content">
+      {{ notice }}
+    </div>
+    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
   </div>
 
-  <div class="card mb-3" data-test="aggregate-size">
-    <div class="card-header">
-      <h3 class="card-title">Combined size for SBA</h3>
-      <div class="card-actions">
+  <div class="panel glass-panel mb-3" data-test="aggregate-size">
+    <div class="panel-header">
+      <h3 class="panel-title">Combined size for SBA</h3>
+      <div class="panel-actions">
         <button type="button" class="btn btn-sm" @click="open('review')">Mark register reviewed</button>
       </div>
     </div>
-    <div class="card-body">
+    <div class="panel-body">
       <p class="text-secondary small mb-3">
         Every entity you own or control counts together for SBA size: their receipts and employees
         are added up (13 CFR 121.103). A small-business representation uses this combined figure,
@@ -128,40 +132,43 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
           <div v-if="aggregate.data.value.available && aggregate.data.value.size" class="row g-3">
             <div class="col-sm-6 col-lg-3">
               <div class="text-secondary small">Annual receipts, combined</div>
-              <div class="h2 mb-0">{{ formatMoney(aggregate.data.value.size.annual_receipts) }}</div>
+              <div class="figure-value">{{ formatMoney(aggregate.data.value.size.annual_receipts) }}</div>
             </div>
             <div class="col-sm-6 col-lg-3">
               <div class="text-secondary small">Employees, combined</div>
-              <div class="h2 mb-0">{{ aggregate.data.value.size.employee_count }}</div>
+              <div class="figure-value">{{ aggregate.data.value.size.employee_count }}</div>
             </div>
             <div class="col-sm-6 col-lg-3">
               <div class="text-secondary small">Entities counted</div>
-              <div class="h2 mb-0">{{ aggregate.data.value.size.entity_ids.length }}</div>
+              <div class="figure-value">{{ aggregate.data.value.size.entity_ids.length }}</div>
             </div>
             <div class="col-sm-6 col-lg-3 small">
               <div><span class="text-secondary">Oldest figures:</span> {{ formatDate(aggregate.data.value.size.oldest_figures_as_of) }}</div>
               <div><span class="text-secondary">Register reviewed:</span> {{ formatDateTime(aggregate.data.value.size.register_reviewed_at) }}</div>
             </div>
           </div>
-          <div v-else class="alert alert-warning mb-0" role="alert">
-            <div class="alert-title">Combined size is unavailable</div>
-            <div>
-              Small-business set-asides are blocked until every entity&rsquo;s figures are verified and
-              fresh and you have reviewed the register. Why:
+          <div v-else class="notice tone-warning mb-0" role="alert">
+            <AppIcon name="alert" class="notice-icon" />
+            <div class="notice-content">
+              <div class="notice-title">Combined size is unavailable</div>
+              <div>
+                Small-business set-asides are blocked until every entity&rsquo;s figures are verified and
+                fresh and you have reviewed the register. Why:
+              </div>
+              <ul class="mb-0 mt-1">
+                <li v-for="b in aggregate.data.value.blockers" :key="b">{{ b }}</li>
+              </ul>
             </div>
-            <ul class="mb-0 mt-1">
-              <li v-for="b in aggregate.data.value.blockers" :key="b">{{ b }}</li>
-            </ul>
           </div>
         </template>
       </StateBlock>
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">Register <span class="text-secondary fw-normal">({{ rows.length }})</span></h3>
-      <div class="card-actions">
+  <div class="panel glass-panel">
+    <div class="panel-header">
+      <h3 class="panel-title">Register <span class="text-secondary fw-normal">({{ rows.length }})</span></h3>
+      <div class="panel-actions">
         <button type="button" class="btn btn-sm btn-primary" @click="registering = true">Register an existing entity</button>
       </div>
     </div>
@@ -176,8 +183,8 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
       <template #empty-action>
         <button type="button" class="btn btn-primary" @click="registering = true">Register an existing entity</button>
       </template>
-      <div class="table-responsive">
-        <table class="table table-vcenter card-table table-sm" data-test="register-table">
+      <div class="panel-sheet table-scroll">
+        <table class="data-table" data-test="register-table">
           <thead>
             <tr>
               <th>Entity</th>
@@ -199,11 +206,11 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
                 </div>
                 <div v-if="e.dba_names.length" class="small">DBA: {{ e.dba_names.join(', ') }}</div>
                 <div class="small">
-                  <span v-if="e.govcon_intended" class="badge bg-blue-lt me-1">GovCon</span>
+                  <span v-if="e.govcon_intended" class="pill tone-info me-1">GovCon</span>
                   <span v-if="profileName(e.llc_profile_id)" class="text-secondary">SAM: {{ profileName(e.llc_profile_id) }}</span>
                 </div>
               </td>
-              <td><span class="badge" :class="entityStatusBadge[e.status]">{{ humanize(e.status) }}</span></td>
+              <td><span class="pill" :class="entityStatusBadge[e.status]">{{ humanize(e.status) }}</span></td>
               <td class="small text-nowrap">
                 <div>Formed in <strong>{{ e.formation_state }}</strong></div>
                 <div class="text-secondary">
@@ -213,22 +220,22 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
               <td class="small text-nowrap">
                 <template v-if="e.ein">
                   <div class="mono">{{ e.ein }}</div>
-                  <span v-if="e.ein_verified_at" class="badge bg-green-lt" :title="`Verified by ${e.ein_verified_by} ${formatDateTime(e.ein_verified_at)}`">Verified</span>
-                  <span v-else class="badge bg-yellow-lt">Not verified</span>
+                  <span v-if="e.ein_verified_at" class="pill tone-success" :title="`Verified by ${e.ein_verified_by} ${formatDateTime(e.ein_verified_at)}`">Verified</span>
+                  <span v-else class="pill tone-warning">Not verified</span>
                 </template>
                 <span v-else class="text-secondary">None recorded</span>
               </td>
               <td class="small" style="min-width: 14rem">
                 <template v-if="standings.data.value?.get(e.id)">
-                  <span v-if="standings.data.value.get(e.id)?.in_good_standing" class="badge bg-green-lt">In good standing</span>
+                  <span v-if="standings.data.value.get(e.id)?.in_good_standing" class="pill tone-success">In good standing</span>
                   <template v-else>
-                    <span class="badge bg-red-lt">Not in good standing</span>
-                    <ul class="list-unstyled mb-0 mt-1 text-red">
+                    <span class="pill tone-danger">Not in good standing</span>
+                    <ul class="list-unstyled mb-0 mt-1 text-danger">
                       <li v-for="r in standings.data.value.get(e.id)?.reasons" :key="r">{{ r }}</li>
                     </ul>
                   </template>
                 </template>
-                <span v-else-if="standings.error.value" class="text-red">Could not check: {{ standings.error.value }}</span>
+                <span v-else-if="standings.error.value" class="text-danger">Could not check: {{ standings.error.value }}</span>
                 <span v-else class="text-secondary">Checking&hellip;</span>
               </td>
               <td class="small" style="min-width: 12rem">
@@ -236,13 +243,13 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
                   <div>{{ formatMoney(e.annual_receipts) }} &middot; {{ e.employee_count }} employees</div>
                   <div class="text-secondary">as of {{ formatDate(e.size_figures_as_of) }}, verified by {{ e.size_verified_by }}</div>
                 </template>
-                <span v-else class="badge bg-red-lt">Not verified</span>
+                <span v-else class="pill tone-danger">Not verified</span>
                 <div v-if="e.register_reviewed_at" class="text-secondary">Reviewed {{ formatDate(e.register_reviewed_at) }}</div>
               </td>
               <td>
                 <div class="d-flex flex-wrap gap-1 justify-content-end" style="width: 11.5rem">
                   <button type="button" class="btn btn-sm" @click="open('size', e)">Size</button>
-                  <button v-if="e.ein && !e.ein_verified_at" type="button" class="btn btn-sm btn-outline-primary" @click="open('verify', e)">Verify EIN</button>
+                  <button v-if="e.ein && !e.ein_verified_at" type="button" class="btn btn-sm btn-secondary" @click="open('verify', e)">Verify EIN</button>
                   <button type="button" class="btn btn-sm" @click="open('ein', e)">{{ e.ein ? 'Change EIN' : 'Record EIN' }}</button>
                   <button type="button" class="btn btn-sm" @click="open('link', e)">SAM profile</button>
                 </div>
@@ -275,16 +282,16 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
     </p>
     <div class="row g-3">
       <div class="col-md-6">
-        <label class="form-label required" for="sz-r">Annual receipts (USD)</label>
-        <input id="sz-r" v-model="size.receipts" class="form-control" inputmode="decimal" placeholder="250000.00" />
+        <label class="field-label required" for="sz-r">Annual receipts (USD)</label>
+        <input id="sz-r" v-model="size.receipts" class="input" inputmode="decimal" placeholder="250000.00" />
       </div>
       <div class="col-md-3">
-        <label class="form-label required" for="sz-e">Employees</label>
-        <input id="sz-e" v-model.number="size.employees" type="number" min="0" step="1" class="form-control" />
+        <label class="field-label required" for="sz-e">Employees</label>
+        <input id="sz-e" v-model.number="size.employees" type="number" min="0" step="1" class="input" />
       </div>
       <div class="col-md-3">
-        <label class="form-label required" for="sz-d">As of</label>
-        <input id="sz-d" v-model="size.asOf" type="date" class="form-control" />
+        <label class="field-label required" for="sz-d">As of</label>
+        <input id="sz-d" v-model="size.asOf" type="date" class="input" />
       </div>
     </div>
   </NameConfirmDialog>
@@ -303,8 +310,8 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
       You apply for the EIN yourself as the responsible party; Chimera never uses the IRS tool. A new
       or changed EIN is unverified until you verify it against the IRS confirmation letter (CP 575).
     </p>
-    <label class="form-label required" for="ein-in">EIN</label>
-    <input id="ein-in" v-model="einInput" class="form-control mono" placeholder="12-3456789" />
+    <label class="field-label required" for="ein-in">EIN</label>
+    <input id="ein-in" v-model="einInput" class="input mono" placeholder="12-3456789" />
   </NameConfirmDialog>
 
   <NameConfirmDialog
@@ -338,12 +345,12 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
       Link the verified SAM registration you entered under Workloads &rarr; LLC profiles. You register in
       SAM.gov yourself, as the entity administrator.
     </p>
-    <label class="form-label required" for="lp-sel">LLC profile</label>
-    <select id="lp-sel" v-model="profileId" class="form-select">
+    <label class="field-label required" for="lp-sel">LLC profile</label>
+    <select id="lp-sel" v-model="profileId" class="select">
       <option value="" disabled>Choose a profile</option>
       <option v-for="p in llcProfiles.data.value ?? []" :key="p.id" :value="p.id">{{ p.entity_name }} &middot; UEI {{ p.uei }}</option>
     </select>
-    <div v-if="!(llcProfiles.data.value ?? []).length" class="form-hint">No LLC profiles yet. Add one on the Workloads screen.</div>
+    <div v-if="!(llcProfiles.data.value ?? []).length" class="field-hint">No LLC profiles yet. Add one on the Workloads screen.</div>
   </NameConfirmDialog>
 
   <NameConfirmDialog
@@ -360,9 +367,9 @@ async function onRegistered(entity: LegalEntity): Promise<void> {
       Size representations need a recent review. Check the list against every entity you own or control,
       including ones you hold with others or do not use for this work.
     </p>
-    <label class="form-check">
-      <input v-model="reviewConfirmed" type="checkbox" class="form-check-input" />
-      <span class="form-check-label">The register lists every entity I own or control ({{ rows.length }} entered).</span>
+    <label class="check">
+      <input v-model="reviewConfirmed" type="checkbox" class="check-input" />
+      <span class="check-label">The register lists every entity I own or control ({{ rows.length }} entered).</span>
     </label>
   </NameConfirmDialog>
 </template>

@@ -12,6 +12,7 @@ import { formatMoney, moneyInputProblem, normalizeMoneyInput } from '../../lib/m
 import { useAccounts, useEntities } from '../../lib/register'
 import { describeRule, percentProblem } from '../../lib/treasury'
 import { useAction, useAsync } from '../../lib/useAsync'
+import AppIcon from '../../components/AppIcon.vue'
 
 const { entities, entityName, existing } = useEntities()
 const { accounts, label: accountLabel, ofEntity, byId: accountsById } = useAccounts()
@@ -114,8 +115,8 @@ const unverified = (r: TransferRule): boolean =>
 </script>
 
 <template>
-  <div class="card mb-3">
-    <div class="card-body small">
+  <div class="panel glass-panel mb-3">
+    <div class="panel-body small">
       <div class="fw-semibold mb-1">How a standing rule works</div>
       <ul class="mb-0 ps-3">
         <li>It runs on its own only between two accounts of the <strong>same entity</strong>, after a deposit settles, and only within <strong>both caps</strong>: per transfer and per month.</li>
@@ -125,16 +126,19 @@ const unverified = (r: TransferRule): boolean =>
     </div>
   </div>
 
-  <div v-if="notice" class="alert alert-success alert-dismissible" role="status">
-    {{ notice }}
-    <button type="button" class="btn-close" aria-label="Dismiss" @click="notice = null"></button>
+  <div v-if="notice" class="notice tone-success" role="status">
+    <AppIcon name="check" class="notice-icon" />
+    <div class="notice-content">
+      {{ notice }}
+    </div>
+    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
   </div>
-  <div v-if="pause.error.value" class="alert alert-danger" role="alert">{{ pause.error.value }}</div>
+  <div v-if="pause.error.value" class="notice tone-danger" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ pause.error.value }}</div></div>
 
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">Transfer rules</h3>
-      <div class="card-actions">
+  <div class="panel glass-panel">
+    <div class="panel-header">
+      <h3 class="panel-title">Transfer rules</h3>
+      <div class="panel-actions">
         <button type="button" class="btn btn-sm btn-primary" :disabled="!existing.length" @click="openPropose">Propose a rule</button>
       </div>
     </div>
@@ -146,8 +150,8 @@ const unverified = (r: TransferRule): boolean =>
       empty-text="For example: move 30% of each settled deposit from operating to the tax reserve."
       @retry="rules.reload(); entities.reload(); accounts.reload()"
     >
-      <div class="table-responsive">
-        <table class="table table-sm card-table table-vcenter" data-test="rules-table">
+      <div class="panel-sheet table-scroll">
+        <table class="data-table" data-test="rules-table">
           <thead>
             <tr><th>Entity</th><th>From &rarr; to</th><th>Moves</th><th class="text-end">Per transfer</th><th class="text-end">Per month</th><th>Status</th><th class="w-1"></th></tr>
           </thead>
@@ -162,11 +166,11 @@ const unverified = (r: TransferRule): boolean =>
               <td class="text-end text-nowrap">{{ formatMoney(r.per_transfer_cap) }}</td>
               <td class="text-end text-nowrap">{{ formatMoney(r.monthly_cap) }}</td>
               <td class="small">
-                <span class="badge" :class="ruleStatusBadge[r.status]">{{ humanize(r.status) }}</span>
+                <span class="pill" :class="ruleStatusBadge[r.status]">{{ humanize(r.status) }}</span>
                 <div v-if="r.approved_by" class="text-secondary">{{ r.approved_by }}, {{ formatDateTime(r.approved_at) }}</div>
               </td>
               <td class="text-nowrap">
-                <button v-if="r.status !== 'ACTIVE'" type="button" class="btn btn-sm btn-success" @click="openApprove(r)">Approve&hellip;</button>
+                <button v-if="r.status !== 'ACTIVE'" type="button" class="btn btn-sm btn-primary" @click="openApprove(r)">Approve&hellip;</button>
                 <button v-else type="button" class="btn btn-sm" :disabled="pause.busy.value" @click="pauseRule(r)">Pause</button>
               </td>
             </tr>
@@ -180,55 +184,55 @@ const unverified = (r: TransferRule): boolean =>
     <form id="rule-form" @submit.prevent="submitPropose">
       <div class="row g-3">
         <div class="col-md-4">
-          <label class="form-label required" for="ru-e">Entity</label>
-          <select id="ru-e" v-model="form.entity_id" class="form-select" @change="onEntityChange">
+          <label class="field-label required" for="ru-e">Entity</label>
+          <select id="ru-e" v-model="form.entity_id" class="select" @change="onEntityChange">
             <option value="" disabled>Choose</option>
             <option v-for="e in existing" :key="e.id" :value="e.id">{{ e.legal_name }}</option>
           </select>
         </div>
         <div class="col-md-4">
-          <label class="form-label required" for="ru-f">From</label>
-          <select id="ru-f" v-model="form.from_account_id" class="form-select" :disabled="!form.entity_id">
+          <label class="field-label required" for="ru-f">From</label>
+          <select id="ru-f" v-model="form.from_account_id" class="select" :disabled="!form.entity_id">
             <option value="" disabled>Choose</option>
             <option v-for="a in entityAccounts" :key="a.id" :value="a.id">{{ accountLabel(a.id) }}</option>
           </select>
         </div>
         <div class="col-md-4">
-          <label class="form-label required" for="ru-t">To</label>
-          <select id="ru-t" v-model="form.to_account_id" class="form-select" :disabled="!form.entity_id">
+          <label class="field-label required" for="ru-t">To</label>
+          <select id="ru-t" v-model="form.to_account_id" class="select" :disabled="!form.entity_id">
             <option value="" disabled>Choose</option>
             <option v-for="a in entityAccounts" :key="a.id" :value="a.id" :disabled="a.id === form.from_account_id">{{ accountLabel(a.id) }}</option>
           </select>
         </div>
-        <div v-if="form.entity_id && entityAccounts.length < 2" class="col-12 small text-orange">
+        <div v-if="form.entity_id && entityAccounts.length < 2" class="col-12 small text-notice">
           This entity needs two registered accounts. A rule never moves money to another entity.
         </div>
         <div class="col-md-6">
-          <label class="form-label" for="ru-k">Kind</label>
-          <select id="ru-k" v-model="form.kind" class="form-select">
+          <label class="field-label" for="ru-k">Kind</label>
+          <select id="ru-k" v-model="form.kind" class="select">
             <option v-for="k in TRANSFER_RULE_KINDS" :key="k" :value="k">
               {{ k === 'PERCENT_OF_DEPOSIT' ? 'A percent of each settled deposit' : 'Sweep everything above a balance' }}
             </option>
           </select>
         </div>
         <div class="col-md-6">
-          <label class="form-label required" for="ru-p">{{ form.kind === 'PERCENT_OF_DEPOSIT' ? 'Percent' : 'Balance to keep (USD)' }}</label>
-          <input id="ru-p" v-model="form.parameter" class="form-control" inputmode="decimal" :placeholder="form.kind === 'PERCENT_OF_DEPOSIT' ? '30' : '10000'" />
+          <label class="field-label required" for="ru-p">{{ form.kind === 'PERCENT_OF_DEPOSIT' ? 'Percent' : 'Balance to keep (USD)' }}</label>
+          <input id="ru-p" v-model="form.parameter" class="input" inputmode="decimal" :placeholder="form.kind === 'PERCENT_OF_DEPOSIT' ? '30' : '10000'" />
         </div>
         <div class="col-md-6">
-          <label class="form-label required" for="ru-c1">Per-transfer cap</label>
-          <input id="ru-c1" v-model="form.per_transfer_cap" class="form-control" inputmode="decimal" placeholder="5000" />
+          <label class="field-label required" for="ru-c1">Per-transfer cap</label>
+          <input id="ru-c1" v-model="form.per_transfer_cap" class="input" inputmode="decimal" placeholder="5000" />
         </div>
         <div class="col-md-6">
-          <label class="form-label required" for="ru-c2">Monthly cap</label>
-          <input id="ru-c2" v-model="form.monthly_cap" class="form-control" inputmode="decimal" placeholder="20000" />
+          <label class="field-label required" for="ru-c2">Monthly cap</label>
+          <input id="ru-c2" v-model="form.monthly_cap" class="input" inputmode="decimal" placeholder="20000" />
         </div>
         <div class="col-12">
-          <label class="form-label" for="ru-d">Description</label>
-          <input id="ru-d" v-model="form.description" class="form-control" maxlength="2000" placeholder="Why this rule exists, for the record" />
+          <label class="field-label" for="ru-d">Description</label>
+          <input id="ru-d" v-model="form.description" class="input" maxlength="2000" placeholder="Why this rule exists, for the record" />
         </div>
       </div>
-      <div v-if="propose.error.value" class="alert alert-danger mt-3 mb-0" role="alert">{{ propose.error.value }}</div>
+      <div v-if="propose.error.value" class="notice tone-danger mt-3 mb-0" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ propose.error.value }}</div></div>
     </form>
     <template #footer>
       <span v-if="problems.length && form.entity_id" class="small text-secondary me-auto">{{ problems[0] }}</span>
@@ -248,12 +252,12 @@ const unverified = (r: TransferRule): boolean =>
     @close="approving = null"
     @confirm="confirmApprove"
   >
-    <dl class="row small mb-2">
-      <dt class="col-4">Entity</dt><dd class="col-8">{{ entityName(approving.entity_id) }}</dd>
-      <dt class="col-4">From &rarr; to</dt><dd class="col-8">{{ accountLabel(approving.from_account_id) }} &rarr; {{ accountLabel(approving.to_account_id) }}</dd>
-      <dt class="col-4">Moves</dt><dd class="col-8">{{ describeRule(approving) }}</dd>
-      <dt class="col-4">Per transfer</dt><dd class="col-8">at most {{ formatMoney(approving.per_transfer_cap) }}</dd>
-      <dt class="col-4">Per month</dt><dd class="col-8">at most {{ formatMoney(approving.monthly_cap) }}</dd>
+    <dl class="dl small mb-2">
+      <dt>Entity</dt><dd>{{ entityName(approving.entity_id) }}</dd>
+      <dt>From &rarr; to</dt><dd>{{ accountLabel(approving.from_account_id) }} &rarr; {{ accountLabel(approving.to_account_id) }}</dd>
+      <dt>Moves</dt><dd>{{ describeRule(approving) }}</dd>
+      <dt>Per transfer</dt><dd>at most {{ formatMoney(approving.per_transfer_cap) }}</dd>
+      <dt>Per month</dt><dd>at most {{ formatMoney(approving.monthly_cap) }}</dd>
     </dl>
     <p class="small text-secondary mb-0">
       Once approved, it runs without asking, but only within both caps. Anything larger becomes one request

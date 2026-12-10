@@ -18,29 +18,28 @@ function isActive(t: { to: string; exact: boolean }): boolean {
 </script>
 
 <template>
-  <div class="page-header d-print-none">
-    <div class="container-xl">
-      <h2 class="page-title">Entities</h2>
-      <div class="text-secondary mt-1">
+  <header class="page-head mb-3">
+    <div class="page-head-text">
+      <h1 class="page-title">Entities</h1>
+      <p class="page-lede">
         Your legal entities, what they owe and what Chimera has prepared. Chimera prepares; you
         approve, sign, file and verify.
-      </div>
-      <ul class="nav nav-tabs mt-3 border-bottom-0">
-        <li v-for="t in tabs" :key="t.to" class="nav-item">
-          <RouterLink
-            :to="t.to"
-            class="nav-link"
-            :class="{ active: isActive(t) }"
-            active-class=""
-            exact-active-class=""
-          >{{ t.label }}</RouterLink>
-        </li>
-      </ul>
+      </p>
     </div>
-  </div>
-  <div class="page-body mt-0">
-    <div class="container-xl">
-      <RouterView />
-    </div>
-  </div>
+  </header>
+  <nav aria-label="Entities sections">
+    <ul class="tabs glass-panel">
+      <li v-for="t in tabs" :key="t.to">
+        <RouterLink
+          :to="t.to"
+          class="tab"
+          :class="{ active: isActive(t) }"
+          :aria-current="isActive(t) ? 'page' : undefined"
+          active-class=""
+          exact-active-class=""
+        >{{ t.label }}</RouterLink>
+      </li>
+    </ul>
+  </nav>
+  <RouterView />
 </template>

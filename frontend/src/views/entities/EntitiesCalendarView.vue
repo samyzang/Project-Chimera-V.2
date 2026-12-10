@@ -8,6 +8,7 @@ import StateBlock from '../../components/StateBlock.vue'
 import { daysUntil, formatDate, formatDateTime, kindLabel, utcToday } from '../../lib/format'
 import { useEntities } from '../../lib/register'
 import { useAction, useAsync } from '../../lib/useAsync'
+import AppIcon from '../../components/AppIcon.vue'
 
 const entityFilter = ref('')
 const showDone = ref(false)
@@ -57,29 +58,35 @@ function openMark(d: ComplianceDeadline): void {
 </script>
 
 <template>
-  <div v-if="overdue.length" class="alert alert-danger" role="alert" data-test="overdue-alert">
-    <div class="alert-title">
-      {{ overdue.length }} overdue deadline{{ overdue.length === 1 ? '' : 's' }}: bids blocked from {{ blockedEntities.join(', ') }}
+  <div v-if="overdue.length" class="notice tone-danger" role="alert" data-test="overdue-alert">
+    <AppIcon name="alert" class="notice-icon" />
+    <div class="notice-content">
+      <div class="notice-title">
+        {{ overdue.length }} overdue deadline{{ overdue.length === 1 ? '' : 's' }}: bids blocked from {{ blockedEntities.join(', ') }}
+      </div>
+      An overdue filing takes the entity out of good standing, and Chimera will not bid, quote or sign from it
+      until you file and mark the deadline done.
     </div>
-    An overdue filing takes the entity out of good standing, and Chimera will not bid, quote or sign from it
-    until you file and mark the deadline done.
   </div>
-  <div v-if="notice" class="alert alert-success alert-dismissible" role="status">
-    {{ notice }}
-    <button type="button" class="btn-close" aria-label="Dismiss" @click="notice = null"></button>
+  <div v-if="notice" class="notice tone-success" role="status">
+    <AppIcon name="check" class="notice-icon" />
+    <div class="notice-content">
+      {{ notice }}
+    </div>
+    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
   </div>
 
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">Compliance calendar</h3>
-      <div class="card-actions d-flex gap-2 align-items-center">
-        <select v-model="entityFilter" class="form-select form-select-sm w-auto" aria-label="Entity">
+  <div class="panel glass-panel">
+    <div class="panel-header">
+      <h3 class="panel-title">Compliance calendar</h3>
+      <div class="panel-actions d-flex gap-2 align-items-center">
+        <select v-model="entityFilter" class="select input-sm w-auto" aria-label="Entity">
           <option value="">All entities</option>
           <option v-for="e in entities.data.value ?? []" :key="e.id" :value="e.id">{{ e.legal_name }}</option>
         </select>
-        <label class="form-check form-switch mb-0 small">
-          <input v-model="showDone" type="checkbox" class="form-check-input" />
-          <span class="form-check-label">Show done</span>
+        <label class="check switch mb-0 small">
+          <input v-model="showDone" type="checkbox" class="check-input" />
+          <span class="check-label">Show done</span>
         </label>
       </div>
     </div>
@@ -91,8 +98,8 @@ function openMark(d: ComplianceDeadline): void {
       empty-text="Deadlines are scheduled for each active entity: annual reports, franchise tax, agent renewals, returns and SAM renewal."
       @retry="deadlines.reload()"
     >
-      <div class="table-responsive">
-        <table class="table table-sm card-table table-vcenter" data-test="deadline-table">
+      <div class="panel-sheet table-scroll">
+        <table class="data-table" data-test="deadline-table">
           <thead>
             <tr><th>Due</th><th>What</th><th>Entity</th><th>Where</th><th>Source</th><th class="w-1"></th></tr>
           </thead>
@@ -100,8 +107,8 @@ function openMark(d: ComplianceDeadline): void {
             <tr v-for="d in rows" :key="d.id" :class="{ 'table-danger': isOverdue(d) }">
               <td class="text-nowrap">
                 <div class="fw-semibold">{{ formatDate(d.due_date) }}</div>
-                <span v-if="isOverdue(d)" class="badge bg-red text-red-fg">{{ dueLabel(d) }}</span>
-                <span v-else-if="d.done_at" class="badge bg-green-lt" :title="`By ${d.done_by} ${formatDateTime(d.done_at)}`">Done</span>
+                <span v-if="isOverdue(d)" class="pill tone-danger solid">{{ dueLabel(d) }}</span>
+                <span v-else-if="d.done_at" class="pill tone-success" :title="`By ${d.done_by} ${formatDateTime(d.done_at)}`">Done</span>
                 <span v-else class="small text-secondary">{{ dueLabel(d) }}</span>
               </td>
               <td>
@@ -112,7 +119,7 @@ function openMark(d: ComplianceDeadline): void {
               <td class="small">{{ d.jurisdiction }}</td>
               <td class="small text-secondary" style="max-width: 16rem">{{ d.source }}</td>
               <td>
-                <button v-if="!d.done_at" type="button" class="btn btn-sm" :class="isOverdue(d) ? 'btn-danger' : ''" @click="openMark(d)">Mark done</button>
+                <button v-if="!d.done_at" type="button" class="btn btn-sm" :class="isOverdue(d) ? 'btn-danger-quiet' : ''" @click="openMark(d)">Mark done</button>
                 <span v-else class="small text-secondary text-nowrap">by {{ d.done_by }}</span>
               </td>
             </tr>

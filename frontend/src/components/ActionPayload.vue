@@ -3,6 +3,7 @@
 // packet and any drafted documents. Unknown keys are shown as stored.
 import { computed, ref } from 'vue'
 import { humanize } from '../lib/format'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{ payload: Record<string, unknown> }>()
 
@@ -54,8 +55,11 @@ const showAgreement = ref(false)
       <span v-if="payload.state">State: <strong>{{ payload.state }}</strong></span>
       <span v-if="payload.name" class="ms-3">Name: <strong>{{ payload.name }}</strong></span>
     </div>
-    <div v-if="warnings.length" class="alert alert-warning py-2 mb-2">
-      <div v-for="w in warnings" :key="w">{{ w }}</div>
+    <div v-if="warnings.length" class="notice tone-warning py-2 mb-2">
+      <AppIcon name="alert" class="notice-icon" />
+      <div class="notice-content">
+        <div v-for="w in warnings" :key="w">{{ w }}</div>
+      </div>
     </div>
     <div v-if="reasons.length" class="mb-2">
       <div class="fw-semibold">Why</div>
@@ -67,23 +71,23 @@ const showAgreement = ref(false)
     </div>
     <div v-if="packet.length" class="mb-2">
       <div class="fw-semibold">Filing packet</div>
-      <dl class="row mb-0">
+      <dl class="dl mb-0">
         <template v-for="p in packet" :key="p.key">
-          <dt class="col-sm-5 fw-normal text-secondary">{{ p.key }}</dt>
-          <dd class="col-sm-7 mb-0">{{ p.value }}</dd>
+          <dt class="text-secondary">{{ p.key }}</dt>
+          <dd>{{ p.value }}</dd>
         </template>
       </dl>
-      <div v-if="missing.length" class="text-orange mt-1">Missing before filing: {{ missing.join(', ') }}</div>
+      <div v-if="missing.length" class="text-notice mt-1">Missing before filing: {{ missing.join(', ') }}</div>
     </div>
     <div v-if="agreement" class="mb-2">
-      <button type="button" class="btn btn-sm btn-ghost-secondary px-0" @click="showAgreement = !showAgreement">
+      <button type="button" class="btn btn-sm btn-quiet px-0" @click="showAgreement = !showAgreement">
         {{ showAgreement ? 'Hide' : 'Show' }} the draft operating agreement
       </button>
-      <pre v-if="showAgreement" class="draft-text border rounded p-3 mt-1 mb-0">{{ agreement }}</pre>
+      <pre v-if="showAgreement" class="draft-text p-3 mt-1 mb-0">{{ agreement }}</pre>
     </div>
     <div v-if="other" class="mb-0">
       <div class="fw-semibold">Other prepared data</div>
-      <pre class="draft-text border rounded p-2 mb-0">{{ other }}</pre>
+      <pre class="draft-text p-2 mb-0">{{ other }}</pre>
     </div>
   </div>
 </template>

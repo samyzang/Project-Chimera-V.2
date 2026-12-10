@@ -13,6 +13,7 @@ import { compareMoney, formatMoney } from '../../lib/money'
 import { useAccounts, useEntities } from '../../lib/register'
 import { describeRule } from '../../lib/treasury'
 import { useAction, useAsync } from '../../lib/useAsync'
+import AppIcon from '../../components/AppIcon.vue'
 
 const statusFilter = ref<TransferStatus | ''>('')
 const { entities, entityName, existing } = useEntities()
@@ -98,24 +99,28 @@ async function onRequested(t: Transfer): Promise<void> {
 </script>
 
 <template>
-  <div v-if="notice" class="alert alert-dismissible" :class="`alert-${notice.tone}`" role="status">
-    {{ notice.text }}
-    <button type="button" class="btn-close" aria-label="Dismiss" @click="notice = null"></button>
+  <div v-if="notice" class="notice" :class="`tone-${notice.tone}`" role="status">
+    <AppIcon :name="notice.tone === 'success' ? 'check' : 'alert'" class="notice-icon" />
+    <div class="notice-content">
+      {{ notice.text }}
+    </div>
+    <button type="button" class="btn btn-quiet btn-icon btn-sm" aria-label="Dismiss message" data-tip="Dismiss" @click="notice = null"><AppIcon name="close" :size="16" /></button>
   </div>
 
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">
+  <div class="panel glass-panel">
+    <div class="panel-header">
+      <h2 class="panel-title">
         Transfers
-        <span v-if="proposedCount" class="badge bg-yellow-lt ms-2">{{ proposedCount }} waiting for approval</span>
-      </h3>
-      <div class="card-actions d-flex flex-wrap gap-2">
-        <select v-model="statusFilter" class="form-select form-select-sm w-auto" aria-label="Status">
+        <span v-if="proposedCount" class="pill tone-warning ms-2">{{ proposedCount }} waiting for approval</span>
+      </h2>
+      <div class="panel-actions d-flex flex-wrap gap-2">
+        <label class="visually-hidden" for="transfer-status">Status</label>
+        <select id="transfer-status" v-model="statusFilter" class="select input-sm w-auto">
           <option value="">Any status</option>
           <option v-for="s in TRANSFER_STATUSES" :key="s" :value="s">{{ humanize(s) }}</option>
         </select>
-        <button type="button" class="btn btn-sm" :disabled="transfers.loading.value" @click="transfers.reload()">Refresh</button>
-        <button type="button" class="btn btn-sm" :disabled="!existing.length" @click="requesting = 'draw'">Request an owner draw</button>
+        <button type="button" class="btn btn-sm btn-secondary btn-icon" aria-label="Refresh transfers" data-tip="Refresh transfers" :disabled="transfers.loading.value" @click="transfers.reload()"><AppIcon name="refresh" :size="18" /></button>
+        <button type="button" class="btn btn-sm btn-secondary" :disabled="!existing.length" @click="requesting = 'draw'">Request an owner draw</button>
         <button type="button" class="btn btn-sm btn-primary" :disabled="!existing.length" @click="requesting = 'transfer'">Request a transfer</button>
       </div>
     </div>
@@ -127,13 +132,13 @@ async function onRequested(t: Transfer): Promise<void> {
       empty-text="Rule transfers appear after a settled deposit; requests appear when you or a workflow asks for one."
       @retry="transfers.reload(); entities.reload(); accounts.reload(); payees.reload(); rules.reload()"
     >
-      <div class="table-responsive">
-        <table class="table table-sm card-table" data-test="transfers-table">
+      <div class="panel-sheet table-scroll">
+        <table class="data-table" data-test="transfers-table">
           <thead>
             <tr><th>Created</th><th>From &rarr; to</th><th class="text-end">Amount</th><th>Kind</th><th>Status</th><th>Who decided</th><th class="w-1"></th></tr>
           </thead>
           <tbody>
-            <tr v-for="t in rows" :key="t.id" :class="{ 'row-pending': t.status === 'PROPOSED' }">
+            <tr v-for="t in rows" :key="t.id" :class="{ 'row-pending': t.status === 'PROPOSED' && !overCap(t), 'row-danger': !!overCap(t) && t.status === 'PROPOSED' }">
               <td class="small text-nowrap">
                 <div>{{ relativeTime(t.created_at) }}</div>
                 <div class="text-secondary">{{ formatDateTime(t.created_at) }}</div>
@@ -142,7 +147,7 @@ async function onRequested(t: Transfer): Promise<void> {
                 <div class="fw-semibold">{{ entityName(t.entity_id) }}</div>
                 <div>{{ accountLabel(t.from_account_id) }} &rarr; {{ destination(t) }}</div>
                 <div v-if="t.reason" class="text-secondary">{{ t.reason }}</div>
-                <div v-if="t.error" class="text-red">{{ t.error }}</div>
+                <div v-if="t.error" class="text-danger">{{ t.error }}</div>
               </td>
               <td class="text-end fw-semibold text-nowrap">{{ formatMoney(t.amount) }}</td>
               <td class="small">
@@ -151,15 +156,16 @@ async function onRequested(t: Transfer): Promise<void> {
                   <div class="text-secondary">
                     Standing rule<span v-if="ruleText(t)">: {{ ruleText(t) }}</span>
                   </div>
-                  <span v-if="t.within_rule_limits" class="badge bg-green-lt">Within both caps: automatic</span>
-                  <div v-else-if="overCap(t)" class="text-orange">
-                    {{ overCap(t) }}. One request for the full amount; it was not split.
+                  <span v-if="t.within_rule_limits" class="pill tone-success">Within both caps: automatic</span>
+                  <div v-else-if="overCap(t)" class="over-cap">
+                    <span class="pill tone-danger solid"><AppIcon name="alert" :size="14" /> Over cap</span>
+                    <span>{{ overCap(t) }}. One request for the full amount; it was not split.</span>
                   </div>
                 </template>
                 <div v-else class="text-secondary">One-off request</div>
                 <div v-if="t.source_transaction_id" class="text-secondary">From deposit <span class="mono">{{ t.source_transaction_id }}</span></div>
               </td>
-              <td><span class="badge" :class="transferStatusBadge[t.status]">{{ humanize(t.status) }}</span></td>
+              <td><span class="pill" :class="transferStatusBadge[t.status]">{{ humanize(t.status) }}</span></td>
               <td class="small text-nowrap">
                 <div v-if="t.requested_by"><span class="text-secondary">Requested</span> {{ t.requested_by }}</div>
                 <div v-if="t.approved_by"><span class="text-secondary">Approved</span> {{ t.approved_by }}, {{ formatDateTime(t.approved_at) }}</div>
@@ -170,11 +176,11 @@ async function onRequested(t: Transfer): Promise<void> {
                 <div v-if="t.status === 'PROPOSED'" class="text-secondary">Waiting for you</div>
               </td>
               <td class="text-nowrap">
-                <div v-if="t.status === 'PROPOSED'" class="btn-list flex-nowrap">
-                  <button type="button" class="btn btn-sm btn-success" data-test="approve-transfer" @click="open('approve', t)">Approve&hellip;</button>
-                  <button type="button" class="btn btn-sm btn-outline-danger" @click="open('reject', t)">Reject&hellip;</button>
+                <div v-if="t.status === 'PROPOSED'" class="btn-group flex-nowrap">
+                  <button type="button" class="btn btn-sm btn-primary" data-test="approve-transfer" @click="open('approve', t)">Approve&hellip;</button>
+                  <button type="button" class="btn btn-sm btn-danger-quiet" @click="open('reject', t)">Reject&hellip;</button>
                 </div>
-                <button v-else-if="t.status === 'APPROVED'" type="button" class="btn btn-sm btn-outline-danger" @click="open('reject', t)">Stop&hellip;</button>
+                <button v-else-if="t.status === 'APPROVED'" type="button" class="btn btn-sm btn-danger-quiet" @click="open('reject', t)">Stop&hellip;</button>
               </td>
             </tr>
           </tbody>
@@ -193,17 +199,17 @@ async function onRequested(t: Transfer): Promise<void> {
     @close="dialog = null"
     @confirm="confirm"
   >
-    <dl class="row small mb-2">
-      <dt class="col-4">Amount</dt><dd class="col-8 fw-bold">{{ formatMoney(dialog.transfer.amount) }}</dd>
-      <dt class="col-4">From</dt><dd class="col-8">{{ entityName(dialog.transfer.entity_id) }} &middot; {{ accountLabel(dialog.transfer.from_account_id) }}</dd>
-      <dt class="col-4">To</dt><dd class="col-8">{{ destination(dialog.transfer) }}</dd>
-      <dt class="col-4">Legal character</dt><dd class="col-8">{{ humanize(dialog.transfer.character) }}</dd>
-      <dt class="col-4">Rail</dt><dd class="col-8">{{ dialog.transfer.rail }}</dd>
-      <dt class="col-4">Came from</dt>
-      <dd class="col-8">
+    <dl class="dl small mb-2">
+      <dt>Amount</dt><dd class="fw-semibold tabular">{{ formatMoney(dialog.transfer.amount) }}</dd>
+      <dt>From</dt><dd>{{ entityName(dialog.transfer.entity_id) }} &middot; {{ accountLabel(dialog.transfer.from_account_id) }}</dd>
+      <dt>To</dt><dd>{{ destination(dialog.transfer) }}</dd>
+      <dt>Legal character</dt><dd>{{ humanize(dialog.transfer.character) }}</dd>
+      <dt>Rail</dt><dd>{{ dialog.transfer.rail }}</dd>
+      <dt>Came from</dt>
+      <dd>
         {{ dialog.transfer.origin === 'RULE' ? 'a standing rule' : `a request by ${dialog.transfer.requested_by ?? 'someone'}` }}<span v-if="dialog.transfer.source_transaction_id">, deposit <span class="mono">{{ dialog.transfer.source_transaction_id }}</span></span>
       </dd>
-      <template v-if="dialog.transfer.reason"><dt class="col-4">Reason</dt><dd class="col-8">{{ dialog.transfer.reason }}</dd></template>
+      <template v-if="dialog.transfer.reason"><dt>Reason</dt><dd>{{ dialog.transfer.reason }}</dd></template>
     </dl>
     <p class="small text-secondary mb-0">
       The server checks again before sending: verified accounts, payee cooling-off, and a signed agreement on both

@@ -6,6 +6,7 @@ import { api } from '../api'
 import type { CredentialRecord, LLCProfile, LLCProfileIn, SamEntityStatus } from '../api/types'
 import { SAM_STATUS_KEY } from '../api/types'
 import { useAction } from '../lib/useAsync'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{ profile?: LLCProfile | null }>()
 const emit = defineEmits<{ saved: [profile: LLCProfile]; cancel: [] }>()
@@ -106,28 +107,28 @@ async function submit(): Promise<void> {
   <form @submit.prevent="submit">
     <div class="row g-3">
       <div class="col-md-6">
-        <label class="form-label required" for="llc-name">Entity name</label>
-        <input id="llc-name" v-model="form.entity_name" class="form-control" maxlength="255" required />
+        <label class="field-label required" for="llc-name">Entity name</label>
+        <input id="llc-name" v-model="form.entity_name" class="input" maxlength="255" required />
       </div>
       <div class="col-md-3">
-        <label class="form-label required" for="llc-uei">UEI</label>
-        <input id="llc-uei" v-model="form.uei" class="form-control mono" maxlength="12" required />
+        <label class="field-label required" for="llc-uei">UEI</label>
+        <input id="llc-uei" v-model="form.uei" class="input mono" maxlength="12" required />
       </div>
       <div class="col-md-3">
-        <label class="form-label required" for="llc-cage">CAGE code</label>
-        <input id="llc-cage" v-model="form.cage_code" class="form-control mono" maxlength="5" required />
+        <label class="field-label required" for="llc-cage">CAGE code</label>
+        <input id="llc-cage" v-model="form.cage_code" class="input mono" maxlength="5" required />
       </div>
       <div class="col-md-4">
-        <label class="form-label required" for="llc-sam">SAM expiration</label>
-        <input id="llc-sam" v-model="form.sam_expiration_date" type="date" class="form-control" required />
+        <label class="field-label required" for="llc-sam">SAM expiration</label>
+        <input id="llc-sam" v-model="form.sam_expiration_date" type="date" class="input" required />
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="llc-naics">NAICS codes</label>
-        <input id="llc-naics" v-model="form.naics_codes" class="form-control" placeholder="541511, 541512" />
+        <label class="field-label" for="llc-naics">NAICS codes</label>
+        <input id="llc-naics" v-model="form.naics_codes" class="input" placeholder="541511, 541512" />
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="llc-sa">Verified set-asides</label>
-        <input id="llc-sa" v-model="form.verified_set_asides" class="form-control" placeholder="Only ones you can document" />
+        <label class="field-label" for="llc-sa">Verified set-asides</label>
+        <input id="llc-sa" v-model="form.verified_set_asides" class="input" placeholder="Only ones you can document" />
       </div>
     </div>
 
@@ -136,13 +137,13 @@ async function submit(): Promise<void> {
       Clearances and certifications such as FCL_SECRET, SPRS or CMMC_L2_SELF. Each counts only when verified.
     </p>
     <div v-for="(row, i) in form.credentials" :key="i" class="row g-2 align-items-center mb-2">
-      <div class="col-md-5"><input v-model="row.key" class="form-control form-control-sm mono" placeholder="KEY" aria-label="Credential key" /></div>
-      <div class="col-md-3"><input v-model="row.expires" type="date" class="form-control form-control-sm" aria-label="Expires" /></div>
+      <div class="col-md-5"><input v-model="row.key" class="input input-sm mono" placeholder="KEY" aria-label="Credential key" /></div>
+      <div class="col-md-3"><input v-model="row.expires" type="date" class="input input-sm" aria-label="Expires" /></div>
       <div class="col-md-2">
-        <label class="form-check mb-0"><input v-model="row.verified" type="checkbox" class="form-check-input" /><span class="form-check-label">Verified</span></label>
+        <label class="check mb-0"><input v-model="row.verified" type="checkbox" class="check-input" /><span class="check-label">Verified</span></label>
       </div>
       <div class="col-md-2 text-end">
-        <button type="button" class="btn btn-sm btn-ghost-danger" @click="form.credentials.splice(i, 1)">Remove</button>
+        <button type="button" class="btn btn-sm btn-danger-quiet" @click="form.credentials.splice(i, 1)">Remove</button>
       </div>
     </div>
     <button type="button" class="btn btn-sm" @click="form.credentials.push({ key: '', verified: false, expires: '' })">
@@ -150,25 +151,28 @@ async function submit(): Promise<void> {
     </button>
 
     <h4 class="mt-4 mb-1">SAM registration check</h4>
-    <label class="form-check">
-      <input v-model="form.sam_checked" type="checkbox" class="form-check-input" />
-      <span class="form-check-label">I checked SAM registration and exclusions</span>
+    <label class="check">
+      <input v-model="form.sam_checked" type="checkbox" class="check-input" />
+      <span class="check-label">I checked SAM registration and exclusions</span>
     </label>
     <div v-if="form.sam_checked" class="row g-3 align-items-end">
       <div class="col-md-4">
-        <label class="form-label" for="llc-checked">Checked on</label>
-        <input id="llc-checked" v-model="form.sam_checked_on" type="date" class="form-control" />
+        <label class="field-label" for="llc-checked">Checked on</label>
+        <input id="llc-checked" v-model="form.sam_checked_on" type="date" class="input" />
       </div>
       <div class="col-md-4">
-        <label class="form-check"><input v-model="form.sam_registration_active" type="checkbox" class="form-check-input" /><span class="form-check-label">Registration active</span></label>
+        <label class="check"><input v-model="form.sam_registration_active" type="checkbox" class="check-input" /><span class="check-label">Registration active</span></label>
       </div>
       <div class="col-md-4">
-        <label class="form-check"><input v-model="form.sam_active_exclusion" type="checkbox" class="form-check-input" /><span class="form-check-label">Active exclusion</span></label>
+        <label class="check"><input v-model="form.sam_active_exclusion" type="checkbox" class="check-input" /><span class="check-label">Active exclusion</span></label>
       </div>
     </div>
 
-    <div v-if="validation || action.error.value" class="alert alert-danger mt-3 mb-0" role="alert">
-      {{ validation ?? action.error.value }}
+    <div v-if="validation || action.error.value" class="notice tone-danger mt-3 mb-0" role="alert">
+      <AppIcon name="alert" class="notice-icon" />
+      <div class="notice-content">
+        {{ validation ?? action.error.value }}
+      </div>
     </div>
     <div class="d-flex justify-content-end gap-2 mt-4">
       <button type="button" class="btn" @click="emit('cancel')">Cancel</button>

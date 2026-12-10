@@ -11,6 +11,7 @@ import { formatDate, humanize, kindLabel, planDecisionBadge } from '../../lib/fo
 import { formatMoney } from '../../lib/money'
 import { useEntities } from '../../lib/register'
 import { useAction, useAsync } from '../../lib/useAsync'
+import AppIcon from '../../components/AppIcon.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -76,11 +77,11 @@ const canPropose = computed(() => {
 </script>
 
 <template>
-  <div class="card mb-3">
-    <div class="card-body d-flex flex-wrap align-items-end gap-3">
+  <div class="panel glass-panel mb-3">
+    <div class="panel-body d-flex flex-wrap align-items-end gap-3">
       <div class="flex-fill" style="min-width: 18rem">
-        <label class="form-label" for="plan-opp">Opportunity</label>
-        <select id="plan-opp" class="form-select" :value="opportunityId ?? ''" @change="choose(($event.target as HTMLSelectElement).value)">
+        <label class="field-label" for="plan-opp">Opportunity</label>
+        <select id="plan-opp" class="select" :value="opportunityId ?? ''" @change="choose(($event.target as HTMLSelectElement).value)">
           <option value="">Choose an opportunity</option>
           <option v-for="o in choices" :key="o.id" :value="o.id">{{ o.title }} &middot; {{ o.organization ?? 'Unknown' }} ({{ o.employment_type }})</option>
         </select>
@@ -92,44 +93,44 @@ const canPropose = computed(() => {
     </div>
   </div>
 
-  <div v-if="!opportunityId" class="card">
+  <div v-if="!opportunityId" class="panel glass-panel">
     <StateBlock :loading="opportunities.loading.value && !opportunities.data.value" :error="opportunities.error.value" :empty="true" empty-title="Choose an opportunity" empty-text="The plan says whether it needs an entity, which one to use, and what that costs. Planning is read-only until you propose it." @retry="opportunities.reload()" />
   </div>
 
   <div v-else class="row g-3">
     <div class="col-lg-8">
-      <div class="card">
+      <div class="panel glass-panel">
         <StateBlock :loading="plan.loading.value && !plan.data.value" :error="plan.error.value" @retry="plan.reload()">
           <template v-if="plan.data.value">
-            <div class="card-header">
+            <div class="panel-header">
               <div>
-                <h3 class="card-title d-flex align-items-center gap-2">
-                  <span class="badge" :class="planDecisionBadge[plan.data.value.decision]">{{ kindLabel(plan.data.value.decision) }}</span>
+                <h3 class="panel-title d-flex align-items-center gap-2">
+                  <span class="pill" :class="planDecisionBadge[plan.data.value.decision]">{{ kindLabel(plan.data.value.decision) }}</span>
                   <span>{{ plan.data.value.entity_name ?? (plan.data.value.decision === 'NEW_ENTITY' ? 'A new entity' : 'No entity') }}</span>
                 </h3>
                 <div v-if="plan.data.value.recommendation" class="small mt-1">{{ plan.data.value.recommendation }}</div>
               </div>
             </div>
-            <div class="card-body border-bottom">
+            <div class="panel-body">
               <div class="row g-3">
                 <div class="col-sm-3">
                   <div class="text-secondary small">One-time cost</div>
-                  <div class="h3 mb-0">{{ formatMoney(plan.data.value.cost_estimate) }}</div>
+                  <div class="figure-value">{{ formatMoney(plan.data.value.cost_estimate) }}</div>
                 </div>
                 <div class="col-sm-3">
                   <div class="text-secondary small">Annual carrying cost</div>
-                  <div class="h3 mb-0">{{ formatMoney(plan.data.value.annual_carrying_cost) }}</div>
+                  <div class="figure-value">{{ formatMoney(plan.data.value.annual_carrying_cost) }}</div>
                 </div>
                 <div class="col-sm-3">
                   <div class="text-secondary small">Timeline</div>
-                  <div class="h3 mb-0">{{ plan.data.value.timeline_days === null ? '—' : `${plan.data.value.timeline_days} days` }}</div>
+                  <div class="figure-value">{{ plan.data.value.timeline_days === null ? '—' : `${plan.data.value.timeline_days} days` }}</div>
                 </div>
                 <div class="col-sm-3">
                   <div class="text-secondary small">SAM lead time</div>
-                  <div class="h3 mb-0">
+                  <div class="figure-value">
                     <span v-if="plan.data.value.sam_lead_time_ok === null" class="text-secondary">n/a</span>
-                    <span v-else-if="plan.data.value.sam_lead_time_ok" class="text-green">fits</span>
-                    <span v-else class="text-red">too short</span>
+                    <span v-else-if="plan.data.value.sam_lead_time_ok" class="text-success">fits</span>
+                    <span v-else class="text-danger">too short</span>
                   </div>
                 </div>
               </div>
@@ -138,10 +139,10 @@ const canPropose = computed(() => {
                 <span v-if="plan.data.value.reason_text"> &middot; {{ plan.data.value.reason_text }}</span>
               </div>
             </div>
-            <div v-if="plan.data.value.warnings.length" class="card-body border-bottom bg-yellow-lt small">
+            <div v-if="plan.data.value.warnings.length" class="panel-body tone-warning small">
               <div v-for="w in plan.data.value.warnings" :key="w">{{ w }}</div>
             </div>
-            <div class="card-body border-bottom small">
+            <div class="panel-body small">
               <div class="fw-semibold mb-1">Why</div>
               <ul class="mb-0 ps-3">
                 <li v-for="r in plan.data.value.reasons" :key="r">{{ r }}</li>
@@ -154,8 +155,8 @@ const canPropose = computed(() => {
                 </ul>
               </template>
             </div>
-            <div class="table-responsive">
-              <table class="table table-sm card-table table-vcenter">
+            <div class="panel-sheet table-scroll">
+              <table class="data-table">
                 <thead>
                   <tr><th>Step</th><th>Entity</th><th>Cost</th><th>Yearly</th><th></th></tr>
                 </thead>
@@ -168,7 +169,7 @@ const canPropose = computed(() => {
                     <td class="small">{{ a.entity_id ? entityName(a.entity_id) : 'the new entity' }}</td>
                     <td class="text-nowrap">{{ formatMoney(a.cost_estimate) }}</td>
                     <td class="text-nowrap">{{ formatMoney(a.annual_cost) }}</td>
-                    <td><span v-if="a.follow_on" class="badge bg-secondary-lt" title="Opened automatically once the previous step completes">later</span></td>
+                    <td><span v-if="a.follow_on" class="pill tone-neutral" title="Opened automatically once the previous step completes">later</span></td>
                   </tr>
                   <tr v-if="!plan.data.value.actions.length">
                     <td colspan="5" class="text-secondary small">
@@ -178,7 +179,7 @@ const canPropose = computed(() => {
                 </tbody>
               </table>
             </div>
-            <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+            <div class="panel-footer d-flex flex-wrap align-items-center gap-2">
               <span class="small text-secondary">
                 Proposing records these actions as proposed. Each one still needs your approval in the action queue.
               </span>
@@ -186,13 +187,16 @@ const canPropose = computed(() => {
                 Propose this plan
               </button>
             </div>
-            <div v-if="propose.error.value" class="alert alert-danger m-3" role="alert">{{ propose.error.value }}</div>
-            <div v-if="proposed" class="alert alert-success m-3" role="status">
-              <template v-if="proposed.actions.length">
-                {{ proposed.actions.length }} action{{ proposed.actions.length === 1 ? '' : 's' }} proposed.
-                <RouterLink :to="{ path: '/entities/actions', query: { id: proposed.actions[0]?.id } }">Review in the action queue</RouterLink>
-              </template>
-              <template v-else>Nothing new to propose: these actions are already open.</template>
+            <div v-if="propose.error.value" class="notice tone-danger m-3" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ propose.error.value }}</div></div>
+            <div v-if="proposed" class="notice tone-success m-3" role="status">
+              <AppIcon name="check" class="notice-icon" />
+              <div class="notice-content">
+                <template v-if="proposed.actions.length">
+                  {{ proposed.actions.length }} action{{ proposed.actions.length === 1 ? '' : 's' }} proposed.
+                  <RouterLink :to="{ path: '/entities/actions', query: { id: proposed.actions[0]?.id } }">Review in the action queue</RouterLink>
+                </template>
+                <template v-else>Nothing new to propose: these actions are already open.</template>
+              </div>
             </div>
           </template>
         </StateBlock>
@@ -200,38 +204,38 @@ const canPropose = computed(() => {
     </div>
 
     <div class="col-lg-4">
-      <form class="card" @submit.prevent="replan">
-        <div class="card-header"><h3 class="card-title">Plan inputs</h3></div>
-        <div class="card-body">
+      <form class="panel glass-panel" @submit.prevent="replan">
+        <div class="panel-header"><h3 class="panel-title">Plan inputs</h3></div>
+        <div class="panel-body">
           <p class="small text-secondary">
             The default is to reuse an entity in good standing. A new entity needs an allowed business
             reason; anything else is blocked. A new entity inherits no certification, set-aside, past
             performance or clearance.
           </p>
           <div class="mb-2">
-            <label class="form-label" for="pi-entity">Prefer entity</label>
-            <select id="pi-entity" v-model="inputs.entity_id" class="form-select form-select-sm">
+            <label class="field-label" for="pi-entity">Prefer entity</label>
+            <select id="pi-entity" v-model="inputs.entity_id" class="select input-sm">
               <option value="">Let the planner choose</option>
               <option v-for="e in existing" :key="e.id" :value="e.id">{{ e.legal_name }}</option>
             </select>
           </div>
           <div class="mb-2">
-            <label class="form-label" for="pi-dba">Assumed name (DBA)</label>
-            <input id="pi-dba" v-model="inputs.dba_name" class="form-control form-control-sm" />
+            <label class="field-label" for="pi-dba">Assumed name (DBA)</label>
+            <input id="pi-dba" v-model="inputs.dba_name" class="input input-sm" />
           </div>
           <div class="mb-2">
-            <label class="form-label" for="pi-reason">New-entity reason</label>
-            <select id="pi-reason" v-model="inputs.reason" class="form-select form-select-sm">
+            <label class="field-label" for="pi-reason">New-entity reason</label>
+            <select id="pi-reason" v-model="inputs.reason" class="select input-sm">
               <option value="">None</option>
               <option v-for="r in BUSINESS_REASONS" :key="r" :value="r">{{ humanize(r) }}</option>
             </select>
           </div>
           <div>
-            <label class="form-label" for="pi-text">Reason in your words</label>
-            <textarea id="pi-text" v-model="inputs.reason_text" class="form-control form-control-sm" rows="2" maxlength="2000"></textarea>
+            <label class="field-label" for="pi-text">Reason in your words</label>
+            <textarea id="pi-text" v-model="inputs.reason_text" class="input input-sm" rows="2" maxlength="2000"></textarea>
           </div>
         </div>
-        <div class="card-footer text-end">
+        <div class="panel-footer text-end">
           <button type="submit" class="btn btn-sm" :disabled="plan.loading.value">Re-plan</button>
         </div>
       </form>

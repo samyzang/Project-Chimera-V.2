@@ -6,6 +6,7 @@ import { api } from '../api'
 import type { SubmissionRecorded } from '../api/types'
 import { submissionBlocker } from '../lib/submission'
 import { useAction } from '../lib/useAsync'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{
   /** Pre-fills the id, e.g. from the application the user is looking at. */
@@ -50,30 +51,33 @@ async function record(): Promise<void> {
 <template>
   <form data-test="submission-form" @submit.prevent="record">
     <div class="mb-3">
-      <label class="form-label" for="app-id">Application id</label>
+      <label class="field-label" for="app-id">Application id</label>
       <input
         id="app-id"
         v-model="applicationId"
-        class="form-control mono"
+        class="input mono"
         placeholder="00000000-0000-0000-0000-000000000000"
         autocomplete="off"
         :readonly="lockId"
         data-test="application-id"
       />
-      <div v-if="!lockId" class="form-text">
+      <div v-if="!lockId" class="field-hint">
         The id is shown on each application above, and is the folder name its draft was written to.
       </div>
     </div>
-    <label class="form-check mb-3">
-      <input v-model="userConfirmed" type="checkbox" class="form-check-input" data-test="confirm" />
-      <span class="form-check-label">
+    <label class="check mb-3">
+      <input v-model="userConfirmed" type="checkbox" class="check-input" data-test="confirm" />
+      <span class="check-label">
         I submitted this application myself on the employer&rsquo;s site. Chimera did not submit it.
       </span>
     </label>
-    <div v-if="action.error.value" class="alert alert-danger" role="alert">{{ action.error.value }}</div>
-    <div v-if="recorded" class="alert alert-success" role="status">
-      Recorded: application <span class="mono">{{ recorded.application_id }}</span> is now
-      {{ recorded.status.toLowerCase() }}.
+    <div v-if="action.error.value" class="notice tone-danger" role="alert"><AppIcon name="alert" class="notice-icon" /><div class="notice-content">{{ action.error.value }}</div></div>
+    <div v-if="recorded" class="notice tone-success" role="status">
+      <AppIcon name="check" class="notice-icon" />
+      <div class="notice-content">
+        Recorded: application <span class="mono">{{ recorded.application_id }}</span> is now
+        {{ recorded.status.toLowerCase() }}.
+      </div>
     </div>
     <div class="d-flex align-items-center gap-3">
       <button

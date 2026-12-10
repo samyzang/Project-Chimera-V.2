@@ -8,6 +8,7 @@ import type { AnswerResponse, ApprovalItem } from '../api/types'
 import { ANSWER_MAX, answerBlocker, answerRequestBody } from '../lib/answer'
 import { operatorName, rememberOperator } from '../lib/operator'
 import { useAction } from '../lib/useAsync'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{ item: ApprovalItem }>()
 /** Review time in minutes, measured by the queue; the user may correct it. */
@@ -39,37 +40,41 @@ async function submit(): Promise<void> {
 
 <template>
   <form data-test="answer-form" @submit.prevent="submit">
-    <label class="form-label required" for="clar-answer">Your answer</label>
+    <label class="field-label required" for="clar-answer">Your answer</label>
     <textarea
       id="clar-answer"
       v-model="answer"
-      class="form-control"
+      class="input"
       rows="5"
       :maxlength="ANSWER_MAX"
-      placeholder="Answer the question so the swarm can redo the task"
+      aria-describedby="clar-answer-hint"
       data-test="answer-text"
     ></textarea>
-    <div class="form-hint">
-      The task re-runs with your answer. Its new draft starts flagged and comes back here for your
+    <div id="clar-answer-hint" class="field-hint">
+      Answer the question so the swarm can redo the task. The task re-runs with your answer. Its new draft starts flagged and comes back here for your
       review; nothing is sent because you answered.
     </div>
     <div class="row g-2 mt-1">
       <div class="col-md-8">
-        <label class="form-label" for="clar-by">Answered by</label>
-        <input id="clar-by" v-model="answeredBy" class="form-control" maxlength="120" autocomplete="name" />
+        <label class="field-label" for="clar-by">Answered by</label>
+        <input id="clar-by" v-model="answeredBy" class="input" maxlength="120" autocomplete="name" />
       </div>
       <div class="col-md-4">
-        <label class="form-label" for="clar-min">Time spent (min)</label>
-        <input id="clar-min" v-model.number="minutes" type="number" min="0" step="0.5" class="form-control" />
+        <label class="field-label" for="clar-min">Time spent (min)</label>
+        <input id="clar-min" v-model.number="minutes" type="number" min="0" step="0.5" class="input" />
       </div>
     </div>
-    <div v-if="action.error.value" class="alert alert-danger mt-3 mb-0" role="alert">{{ action.error.value }}</div>
+    <div v-if="action.error.value" class="notice tone-danger mt-3 mb-0" role="alert">
+      <AppIcon name="alert" class="notice-icon" />
+      <div class="notice-content">{{ action.error.value }}</div>
+    </div>
     <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
       <button type="submit" class="btn btn-primary" :disabled="blocker !== null || action.busy.value" data-test="send-answer">
+        <span v-if="action.busy.value" class="spinner" aria-hidden="true"></span>
         Send answer and re-run
       </button>
       <span v-if="blocker && answer" class="text-secondary small">{{ blocker }}</span>
-      <button type="button" class="btn btn-outline-danger ms-auto" :disabled="action.busy.value" @click="emit('reject')">
+      <button type="button" class="btn btn-danger-quiet ms-auto" :disabled="action.busy.value" @click="emit('reject')">
         Reject instead
       </button>
     </div>
