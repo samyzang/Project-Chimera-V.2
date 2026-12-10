@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import case, func, select
 
 from chimera.api import (
+    advisor,
     applications,
     approvals,
     entities,
@@ -52,6 +53,7 @@ router.include_router(swarm.router)
 router.include_router(workloads.router)
 router.include_router(entities.router)
 router.include_router(treasury.router)
+router.include_router(advisor.router)
 
 _HANDLED = (TaskStatus.APPROVED, TaskStatus.EXECUTED)
 _INBOX_SOURCES = ("slack", "email", "teams", "jira")

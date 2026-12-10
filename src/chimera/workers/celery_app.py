@@ -21,6 +21,7 @@ celery_app = Celery(
         "chimera.execution_env.jobs",
         "chimera.entities.jobs",
         "chimera.treasury.jobs",
+        "chimera.advisor.jobs",
     ],
 )
 celery_app.conf.update(
@@ -66,6 +67,12 @@ celery_app.conf.update(
         "reconcile-transfers": {
             "task": "chimera.treasury.reconcile",
             "schedule": crontab(hour=6, minute=47),
+        },
+        # Module 7: the Advisor. Each topic has its own cadence; this queues the due ones
+        # (nothing while CHIMERA_ADVISOR_ENABLED is off, and never past the daily caps).
+        "schedule-advisor-topics": {
+            "task": "chimera.advisor.schedule_due_topics",
+            "schedule": crontab(minute=41),
         },
     },
 )
